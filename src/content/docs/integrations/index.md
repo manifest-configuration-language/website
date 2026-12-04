@@ -10,6 +10,8 @@ MCL CLI、VS Code拡張、Argo CD Pluginを組み合わせて、ローカル開�
 
 拡張のインストール、設定、コマンド、開発手順は[VS Code拡張のREADME](https://github.com/manifest-configuration-language/vscode#readme)を参照してください。
 
+`mcl.server.path`にはPATH上の実行ファイル名または絶対パスを指定できます。相対パスはWorkspace Folderが1つの場合にそのFolderを基準に解決され、Folderが0個または複数の場合はExtension Hostの作業ディレクトリを基準に解決されます。`${workspaceFolder}`はFolderが1つの場合だけ使えます。Language Serverは1つ起動し、複数のWorkspace Folderを処理します。Windowsでは`mcl.exe`のパスを指定してください。
+
 ## Argo CD
 
 [MCL Argo CD Plugin](https://github.com/manifest-configuration-language/argocd-plugin)はArgo CD Config Management Plugin SidecarとしてMCLプロジェクトを評価し、LifecycleイベントをArgo CD HookやSync Waveへ変換します。Applicationのソースディレクトリに`main.mcl`を置き、`plugin: {}`で自動検出できます。

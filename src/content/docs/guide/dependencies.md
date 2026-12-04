@@ -35,4 +35,12 @@ emit configMap
 
 Manifest、JSON Schema、Helm Chart、固定commitのGit sourceなど外部データを参照するときは、`mcl update`で取得し、生成された`mcl.lock`の差分を確認します。HTTPS依存の取得では、最大10回のHTTPS redirectを追従し、HTTPへ降格するredirectは拒否します。通常の評価はlockとコンテンツキャッシュを照合するため、外部ネットワークへ接続しません。依存を追加または更新するときは、lockに記録されたdigestと取得元をレビューしてください。
 
+## ネットワーク制限
+
+依存取得時、MCLはDNSを解決し、プライベート、Loopback、Link-Local、Multicastなどの制限対象IPへの接続を拒否します。この制限は依存URLを使ったServer-Side Request Forgeryから実行環境を保護します。Proxy環境変数は依存取得に使いません。
+
+信頼できるプライベートGit ServerやSchema Serverへ接続する場合は、運用者が`MCL_DANGEROUS_ALLOWED_PRIVATE_DESTINATIONS`に許可するRFC 1918 CIDRとPortを`CIDR:port`形式でカンマ区切りに指定します。例えば`10.96.0.123/32:8443`は、そのIPv4アドレスの8443番Portだけを許可します。Loopbackを許可する場合も`127.0.0.1/32:8443`のように単一アドレスとPortを指定できます。Link-Localは許可できず、未設定時はLoopbackを含む制限対象アドレスへの接続を拒否します。
+
+プライベート依存先が社内CAで署名されている場合は、運用者が`MCL_EXTERNAL_CA_FILE`にPEM形式のCA証明書ファイルを指定できます。MCLはシステムCAを維持したまま指定CAを追加します。許可CIDR、Port、CAファイルは信頼された実行環境の設定として管理してください。許可範囲を広げると、Repository内の依存設定が接続できる宛先も増えるため、必要な宛先だけを指定し、信頼できないRepositoryを評価する環境では許可設定を使わないでください。
+
 詳しくは[モジュール](../reference/modules/)、[Adapter関数](../reference/functions/)、[CLIの依存更新](../reference/cli/#update)を参照してください。

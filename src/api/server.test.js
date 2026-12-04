@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { maximumRequestBytes } from "./snapshot.js";
 import { createApp } from "./server.js";
 
 function createStorage() {
@@ -23,6 +24,31 @@ function createStorage() {
 }
 
 const headers = { "content-type": "application/json" };
+const endpoint = "/api/playground/snippets";
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+async function within(promise, description) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out waiting for ${description}`)), 2_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 describe("Playground share API", () => {
   it("keeps rate-limit keys stable across fixed-window boundaries", async (testContext) => {
@@ -127,5 +153,137 @@ describe("Playground share API", () => {
     assert.equal(invalidID.status, 404);
     assert.deepEqual(await invalidID.json(), { error: "Not found" });
     assert.equal(storage.snapshots.size, 0);
+  });
+
+  it("reserves the upload slot before reading request bodies", async () => {
+    const storage = createStorage();
+    const app = createApp(storage, { rateLimitSecret: "test-secret" });
+    const enteredFirstPull = deferred();
+    const releaseFirstPull = deferred();
+    let secondPulls = 0;
+    const pendingBody = new ReadableStream(
+      {
+        async pull(controller) {
+          enteredFirstPull.resolve();
+          await releaseFirstPull.promise;
+          controller.enqueue(new TextEncoder().encode('{"version":1,"source":"","files":{}}'));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const firstRequest = app.request(endpoint, {
+      method: "POST",
+      headers,
+      body: pendingBody,
+      duplex: "half",
+    });
+    let firstResponse;
+    try {
+      await within(enteredFirstPull.promise, "the admitted request body read");
+      const secondBody = new ReadableStream(
+        {
+          pull(controller) {
+            secondPulls += 1;
+            controller.close();
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      const secondRequest = app.request(endpoint, {
+        method: "POST",
+        headers,
+        body: secondBody,
+        duplex: "half",
+      });
+      const secondResponse = await within(secondRequest, "the rejected concurrent request");
+      assert.equal(secondResponse.status, 503);
+      assert.equal(secondPulls, 0);
+    } finally {
+      releaseFirstPull.resolve();
+      firstResponse = await within(firstRequest, "the admitted upload response").catch(
+        () => undefined,
+      );
+    }
+    assert.equal(firstResponse?.status, 201);
+  });
+
+  it("releases the upload slot after storage failure", async () => {
+    const storage = createStorage();
+    const app = createApp(storage, { rateLimitSecret: "test-secret" });
+    storage.createShare = async () => {
+      throw new Error("storage unavailable");
+    };
+    const failedSave = await within(
+      app.request(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ version: 1, source: "", files: {} }),
+      }),
+      "the failed storage request",
+    );
+    assert.equal(failedSave.status, 500);
+    storage.createShare = async ({ id }) => ({ id, expiresAt: new Date().toISOString() });
+    const afterFailure = await within(
+      app.request(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ version: 1, source: "", files: {} }),
+      }),
+      "the upload after storage failure",
+    );
+    assert.equal(afterFailure.status, 201);
+  });
+
+  it("releases the upload slot after an oversized normal request", async () => {
+    const storage = createStorage();
+    const app = createApp(storage, { rateLimitSecret: "test-secret" });
+    const tooLarge = await within(
+      app.request(endpoint, {
+        method: "POST",
+        headers,
+        body: " ".repeat(maximumRequestBytes + 1),
+      }),
+      "the oversized request",
+    );
+    assert.equal(tooLarge.status, 413);
+    const afterOversize = await within(
+      app.request(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ version: 1, source: "", files: {} }),
+      }),
+      "the upload after the oversized request",
+    );
+    assert.equal(afterOversize.status, 201);
+  });
+
+  it("releases the upload slot when the request stream rejects", async () => {
+    const storage = createStorage();
+    const app = createApp(storage, { rateLimitSecret: "test-secret" });
+    const rejectedBody = new ReadableStream({
+      start(controller) {
+        controller.error(new Error("stream cancelled"));
+      },
+    });
+    const rejected = await within(
+      app.request(endpoint, {
+        method: "POST",
+        headers,
+        body: rejectedBody,
+        duplex: "half",
+      }),
+      "the rejected stream response",
+    );
+    assert.equal(rejected.status, 500);
+    const afterRejection = await within(
+      app.request(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ version: 1, source: "", files: {} }),
+      }),
+      "the upload after stream rejection",
+    );
+    assert.equal(afterRejection.status, 201);
   });
 });

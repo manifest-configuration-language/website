@@ -45,16 +45,26 @@ export function createApp(storage, options = {}) {
   });
   app.get("/healthz", (context) => context.text("ok"));
 
-  app.post(endpoint, bodyLimit({ maxSize: maximumRequestBytes }), async (context) => {
-    if (activeUploads >= 1) throw new HTTPException(503, { message: "Upload queue is full" });
-    activeUploads += 1;
-    try {
-      if (!context.req.header("content-type")?.toLowerCase().includes("application/json"))
-        throw new HTTPException(415, { message: "JSON is required" });
-      const address = clientAddress(context);
-      const postKey = rateKey(secret, address, "post");
-      if (!(await storage.allowRequest(postKey, 6, 60 * 60)))
-        throw new HTTPException(429, { message: "Rate limit exceeded" });
+  app.post(
+    endpoint,
+    async (context, next) => {
+      if (activeUploads >= 1) throw new HTTPException(503, { message: "Upload queue is full" });
+      activeUploads += 1;
+      try {
+        if (!context.req.header("content-type")?.toLowerCase().includes("application/json"))
+          throw new HTTPException(415, { message: "JSON is required" });
+        const address = clientAddress(context);
+        const postKey = rateKey(secret, address, "post");
+        if (!(await storage.allowRequest(postKey, 6, 60 * 60)))
+          throw new HTTPException(429, { message: "Rate limit exceeded" });
+        context.set("shareAddress", address);
+        await next();
+      } finally {
+        activeUploads -= 1;
+      }
+    },
+    bodyLimit({ maxSize: maximumRequestBytes }),
+    async (context) => {
       let body;
       try {
         body = await context.req.json();
@@ -67,7 +77,7 @@ export function createApp(storage, options = {}) {
       } catch {
         throw new HTTPException(400, { message: "Invalid shared project" });
       }
-      const dailyKey = rateKey(secret, address, "bytes");
+      const dailyKey = rateKey(secret, context.get("shareAddress"), "bytes");
       if (!(await storage.allowUploadBytes(dailyKey, validated.contentBytes)))
         throw new HTTPException(429, { message: "Daily upload limit exceeded" });
       return context.json(
@@ -78,10 +88,8 @@ export function createApp(storage, options = {}) {
         }),
         201,
       );
-    } finally {
-      activeUploads -= 1;
-    }
-  });
+    },
+  );
 
   app.get(`${endpoint}/:id`, async (context) => {
     if (activeReads >= 4) throw new HTTPException(503, { message: "Read queue is full" });

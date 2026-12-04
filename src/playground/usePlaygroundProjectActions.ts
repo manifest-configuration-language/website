@@ -7,7 +7,6 @@ import {
   usePlaygroundPersistence,
 } from "./usePlaygroundPersistence";
 import type { StoredProject } from "./usePlaygroundPersistence";
-import { writeProjectArchive } from "./projectZip";
 
 export type ExampleCatalogEntry = {
   category: Record<"en" | "ja", string>;
@@ -227,6 +226,7 @@ export function usePlaygroundProjectActions({
 
   async function exportProject() {
     try {
+      const { writeProjectArchive } = await import("./projectZip");
       const archive = await writeProjectArchive(
         {
           source: projectRef.current.source,

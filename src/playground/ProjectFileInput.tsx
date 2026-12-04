@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import type { LoadedProject } from "./types";
 import { projectLimits } from "./projectValidation.js";
 import { ProjectDropError, readProjectDrop } from "./projectDrop";
-import { readProjectArchive } from "./projectZip";
 import "./ProjectFileInput.css";
 
 const directoryInputProps = {
@@ -52,7 +51,11 @@ export function ProjectFileInput({
     setLoading(true);
     onLoading(true);
     try {
-      const files = fromArchive ? await readProjectArchive(selected[0], t) : selected;
+      const files = fromArchive
+        ? await import("./projectZip").then(({ readProjectArchive }) =>
+            readProjectArchive(selected[0], t),
+          )
+        : selected;
       const project = await onLoad(files);
       if (currentSelection === selection.current) onLoaded(project);
     } catch (cause) {

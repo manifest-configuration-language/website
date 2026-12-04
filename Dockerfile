@@ -16,6 +16,7 @@ RUN corepack enable pnpm \
     && pnpm install --prod --frozen-lockfile
 COPY src/api/migrate.js src/api/server.js src/api/snapshot.js src/api/storage.js ./src/api/
 COPY src/api/migrations ./src/api/migrations
+COPY src/shared/sharedProjectDto.js ./src/shared/
 USER 65532:65532
 EXPOSE 8080
 CMD ["node", "src/api/server.js"]

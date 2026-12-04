@@ -5,6 +5,7 @@ import {
   createSharedProjectPayload,
   parseProjectFragment,
 } from "./projectShare.ts";
+import { createShortShare, ShareSizeError } from "./projectShareApi.ts";
 
 if (!Uint8Array.prototype.toBase64) {
   Object.defineProperty(Uint8Array.prototype, "toBase64", {
@@ -63,4 +64,33 @@ it("rejects fragments that do not use the project payload format", async () => {
     parseProjectFragment("#project=not-base64!"),
     /Invalid shared project encoding/,
   );
+});
+
+it("rejects an oversized encoded request before calling fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    throw new Error("fetch should not run");
+  };
+  try {
+    await assert.rejects(
+      createShortShare(
+        {
+          source: "",
+          files: {
+            "assets/data.txt": {
+              encoding: "utf8",
+              content: "\0".repeat(8 * 1024 * 1024),
+            },
+          },
+        },
+        (key) => key,
+      ),
+      ShareSizeError,
+    );
+    assert.equal(fetchCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

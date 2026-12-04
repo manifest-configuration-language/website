@@ -16,7 +16,7 @@
     "precheck": "pnpm prepare:content",
     "check": "astro check",
     "lint": "oxlint src scripts",
-    "format:check": "oxfmt --check src/api src/playground src/pages src/styles/custom.css scripts astro.config.mjs"
+    "format:check": "oxfmt --check src/api src/playground src/shared src/pages src/styles/custom.css scripts astro.config.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1155.0",

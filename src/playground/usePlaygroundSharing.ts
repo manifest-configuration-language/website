@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { playgroundLocale } from "./playgroundI18n";
 import type { StoredProject } from "./usePlaygroundPersistence";
 import { createProjectFragmentURL, createSharedProjectPayload } from "./projectShare";
-import { createShortShare } from "./projectShareApi";
+import { createShortShare, ShareAPIError, ShareSizeError } from "./projectShareApi";
 
 type CurrentRef<T> = { current: T };
 type ProjectSnapshot = StoredProject & { activePath: string };
@@ -68,12 +68,20 @@ export function usePlaygroundSharing({
         shareURL.pathname = `/playground/s/${created.id}`;
         shareURL.searchParams.delete("s");
         expiresAt = created.expiresAt;
-      } catch {
+      } catch (apiCause) {
         try {
           const fallbackURL = await createProjectFragmentURL(payload, shareURL);
           shareURL.href = fallbackURL.href;
           usedFragment = true;
         } catch (cause) {
+          if (apiCause instanceof ShareAPIError) {
+            setShareError(apiCause.message);
+            return false;
+          }
+          if (apiCause instanceof ShareSizeError) {
+            setShareError(apiCause.message);
+            return false;
+          }
           setShareError(
             cause instanceof Error && cause.message === "Shared project is too large for a URL link"
               ? t("shareFallbackTooLarge")

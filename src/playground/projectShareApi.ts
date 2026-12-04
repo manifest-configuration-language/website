@@ -1,15 +1,10 @@
 import type { TFunction } from "i18next";
-
-export type SharedProjectFile =
-  | { encoding: "utf8"; content: string }
-  | { encoding: "binary"; content: string };
-
-export type SharedProjectSnapshot = {
-  version: 1;
-  source: string;
-  files: Record<string, SharedProjectFile>;
-  activePath?: string;
-};
+import type { SharedProjectDTO } from "../shared/sharedProjectDto.js";
+import {
+  maximumRequestBytes,
+  serializeSharedProjectDTO,
+  validateSharedProjectDTO,
+} from "../shared/sharedProjectDto.js";
 
 export type CreatedShortShare = {
   id: string;
@@ -17,16 +12,22 @@ export type CreatedShortShare = {
 };
 
 const endpoint = "/api/playground/snippets";
-const maxRequestBytes = 64 * 1024 * 1024;
 const shareIDPattern = /^[A-Za-z0-9_-]{22}$/;
 
 export class ShareAPIError extends Error {
-  constructor(
-    message: string,
-    readonly status?: number,
-  ) {
+  readonly status?: number;
+
+  constructor(message: string, status?: number) {
     super(message);
     this.name = "ShareAPIError";
+    this.status = status;
+  }
+}
+
+export class ShareSizeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ShareSizeError";
   }
 }
 
@@ -34,36 +35,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isSnapshotFile(value: unknown): value is SharedProjectFile {
-  if (!isRecord(value) || typeof value.content !== "string") return false;
-  return value.encoding === "utf8" || value.encoding === "binary";
-}
-
-function parseSnapshot(value: unknown, t: TFunction<"starlight">): SharedProjectSnapshot {
-  if (
-    !isRecord(value) ||
-    value.version !== 1 ||
-    typeof value.source !== "string" ||
-    !isRecord(value.files) ||
-    Object.values(value.files).some((file) => !isSnapshotFile(file)) ||
-    (value.activePath !== undefined && typeof value.activePath !== "string")
-  )
-    throw new Error(t("shareSnapshotInvalid"));
-
-  return {
-    version: 1,
-    source: value.source,
-    files: value.files as Record<string, SharedProjectFile>,
-    ...(typeof value.activePath === "string" ? { activePath: value.activePath } : {}),
-  };
-}
-
 async function readJSON(response: Response, t: TFunction<"starlight">): Promise<unknown> {
   const contentType = response.headers.get("content-type");
   if (!contentType?.toLowerCase().includes("application/json"))
     throw new Error(t("shareResponseNotJSON"));
   const contentLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > maxRequestBytes)
+  if (Number.isFinite(contentLength) && contentLength > maximumRequestBytes)
     throw new Error(t("shareResponseTooLarge"));
   if (!response.body) throw new Error(t("shareResponseUnreadable"));
 
@@ -74,7 +51,7 @@ async function readJSON(response: Response, t: TFunction<"starlight">): Promise<
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > maxRequestBytes) {
+    if (size > maximumRequestBytes) {
       await reader.cancel();
       throw new Error(t("shareResponseTooLarge"));
     }
@@ -91,13 +68,16 @@ async function readJSON(response: Response, t: TFunction<"starlight">): Promise<
 }
 
 export async function createShortShare(
-  snapshot: Omit<SharedProjectSnapshot, "version">,
+  snapshot: Omit<SharedProjectDTO, "version">,
   t: TFunction<"starlight">,
   signal?: AbortSignal,
 ): Promise<CreatedShortShare> {
-  const body = JSON.stringify({ version: 1, ...snapshot });
-  if (new TextEncoder().encode(body).byteLength > maxRequestBytes)
-    throw new Error(t("shareSizeLimit"));
+  let body: string;
+  try {
+    body = serializeSharedProjectDTO({ version: 1, ...snapshot }).serialized;
+  } catch {
+    throw new ShareSizeError(t("shareSizeLimit"));
+  }
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -127,7 +107,7 @@ export async function loadShortShare(
   id: string,
   t: TFunction<"starlight">,
   signal?: AbortSignal,
-): Promise<SharedProjectSnapshot> {
+): Promise<SharedProjectDTO> {
   if (!shareIDPattern.test(id)) throw new Error(t("shareIDInvalid"));
 
   const response = await fetch(`${endpoint}/${encodeURIComponent(id)}`, {
@@ -137,5 +117,10 @@ export async function loadShortShare(
   if (response.status === 404) throw new Error(t("shareNotFound"));
   if (!response.ok)
     throw new ShareAPIError(t("shareLoadFailed", { status: response.status }), response.status);
-  return parseSnapshot(await readJSON(response, t), t);
+  const value = await readJSON(response, t);
+  try {
+    return validateSharedProjectDTO(value).snapshot;
+  } catch {
+    throw new Error(t("shareSnapshotInvalid"));
+  }
 }

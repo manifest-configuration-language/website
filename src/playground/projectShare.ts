@@ -1,13 +1,6 @@
-import {
-  isValidProjectFileSet,
-  isValidProjectPath,
-  projectLimits,
-  projectSnapshotError,
-} from "./projectValidation.js";
+import { projectSnapshotError } from "./projectValidation.js";
+import { validateSharedProjectDTO } from "../shared/sharedProjectDto.js";
 import type { ProjectFile } from "./types";
-
-const maxSharedBytes = projectLimits.projectBytes;
-const maxSharedFiles = projectLimits.projectFiles - 1;
 
 type SharedProject = { source: string; files: Record<string, ProjectFile>; activePath?: string };
 export type SharedProjectPayload = {
@@ -129,63 +122,18 @@ export function createSharedProjectPayload(project: SharedProject): SharedProjec
 }
 
 export function parseSharedProjectPayload(decoded: unknown): SharedProject {
-  if (!decoded || typeof decoded !== "object") throw new Error("Invalid project");
-  const record = decoded as Record<string, unknown>;
-  if (
-    record.version !== 1 ||
-    typeof record.source !== "string" ||
-    !record.files ||
-    typeof record.files !== "object" ||
-    Array.isArray(record.files)
-  ) {
-    throw new Error("Invalid project");
-  }
-  if (
-    record.activePath !== undefined &&
-    (typeof record.activePath !== "string" || !isValidProjectPath(record.activePath))
-  ) {
-    throw new Error("Invalid active project path");
-  }
-  const entries = Object.entries(record.files as Record<string, unknown>);
-  if (entries.length > maxSharedFiles) throw new Error("Project has too many files");
-  if (
-    entries.some(([path]) => !isValidProjectPath(path) || path === "main.mcl") ||
-    !isValidProjectFileSet(["main.mcl", ...entries.map(([path]) => path)])
-  )
-    throw new Error("Invalid project file paths");
+  const { snapshot } = validateSharedProjectDTO(decoded);
+  const record = snapshot as SharedProjectPayload;
+  const entries = Object.entries(record.files);
   const files: Record<string, ProjectFile> = Object.create(null) as Record<string, ProjectFile>;
-  let totalBytes = new TextEncoder().encode(record.source).byteLength;
-  if (totalBytes > maxSharedBytes) throw new Error("Project is too large");
   for (const [path, item] of entries) {
-    if (!isValidProjectPath(path) || path === "main.mcl" || !item || typeof item !== "object")
-      throw new Error("Invalid project file path");
-    const file = item as Record<string, unknown>;
-    if (file.encoding === "utf8" && typeof file.content === "string") {
-      totalBytes += new TextEncoder().encode(file.content).byteLength;
-      files[path] = { encoding: "utf8", content: file.content };
-    } else if (file.encoding === "binary" && typeof file.content === "string") {
-      if (file.content.length > Math.ceil((projectLimits.projectFileBytes * 4) / 3) + 4)
-        throw new Error("Project file is too large");
-      const binary = decodeBase64Url(file.content);
-      if (binary.byteLength > projectLimits.projectFileBytes)
-        throw new Error("Project file is too large");
-      totalBytes += binary.byteLength;
-      files[path] = { encoding: "binary", bytes: binary };
-    } else throw new Error("Invalid project file");
-    if (totalBytes > maxSharedBytes) throw new Error("Project is too large");
+    if (item.encoding === "utf8") files[path] = { encoding: "utf8", content: item.content };
+    else files[path] = { encoding: "binary", bytes: decodeBase64Url(item.content) };
   }
-  if (
-    record.activePath !== undefined &&
-    record.activePath !== "main.mcl" &&
-    files[record.activePath]?.encoding !== "utf8"
-  )
-    throw new Error("Invalid active project path");
   const project = {
     source: record.source,
     files,
     ...(typeof record.activePath === "string" ? { activePath: record.activePath } : {}),
   };
-  const snapshotError = projectSnapshotError(project);
-  if (snapshotError) throw new Error(snapshotError);
   return project;
 }

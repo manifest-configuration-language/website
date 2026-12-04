@@ -88,6 +88,33 @@ export async function decodeShareObject({ compressed, storedBytes, contentBytes,
   return validated.snapshot;
 }
 
+function isValidStoredSize(bytes) {
+  return Number.isSafeInteger(bytes) && bytes >= 0 && bytes <= maximumRequestBytes;
+}
+
+export async function readStoredObject(body, expectedStoredBytes, contentLength) {
+  const chunks = [];
+  let bytes = 0;
+  try {
+    if (
+      !isValidStoredSize(expectedStoredBytes) ||
+      (contentLength !== undefined && contentLength !== expectedStoredBytes)
+    )
+      throw corruptShare();
+    for await (const chunk of body) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      bytes += buffer.byteLength;
+      if (bytes > expectedStoredBytes) throw corruptShare();
+      chunks.push(buffer);
+    }
+  } catch {
+    body.destroy?.();
+    throw corruptShare();
+  }
+  if (bytes !== expectedStoredBytes) throw corruptShare();
+  return Buffer.concat(chunks, bytes);
+}
+
 function required(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
@@ -244,9 +271,15 @@ export async function createShareStorage() {
     `;
     const record = rows[0];
     if (!record) return undefined;
+    const expectedStoredBytes = Number(record.stored_bytes);
+    if (!isValidStoredSize(expectedStoredBytes)) throw corruptShare();
     const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: record.object_key }));
     if (!object.Body) throw new Error("Share object is missing");
-    const compressed = Buffer.from(await object.Body.transformToByteArray());
+    const compressed = await readStoredObject(
+      object.Body,
+      expectedStoredBytes,
+      object.ContentLength,
+    );
     return {
       snapshot: await decodeShareObject({
         compressed,

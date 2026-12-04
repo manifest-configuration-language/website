@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
+import { Readable } from "node:stream";
 import { describe, it } from "node:test";
-import { decodeShareObject } from "./storage.js";
+import { decodeShareObject, readStoredObject } from "./storage.js";
 import { validateSnapshot } from "./snapshot.js";
 
 function storedShare(project) {
@@ -51,5 +52,45 @@ describe("decodeShareObject", () => {
     await assert.rejects(decodeShareObject({ ...share, contentSha256: "0".repeat(64) }), {
       message: "Share object is corrupt",
     });
+  });
+
+  it("rejects corrupt gzip data", async () => {
+    const share = storedShare(project);
+    await assert.rejects(
+      decodeShareObject({ ...share, compressed: Buffer.from("not gzip"), storedBytes: 8 }),
+      { message: "Share object is corrupt" },
+    );
+  });
+});
+
+describe("readStoredObject", () => {
+  it("reads a stream exactly at its expected boundary", async () => {
+    const result = await readStoredObject(Readable.from([Buffer.from("ab"), Buffer.from("cd")]), 4);
+    assert.equal(result.toString(), "abcd");
+  });
+
+  it("rejects the first byte beyond the expected boundary", async () => {
+    const stream = Readable.from([Buffer.from("abcde")]);
+    await assert.rejects(readStoredObject(stream, 4), { message: "Share object is corrupt" });
+    assert.equal(stream.destroyed, true);
+  });
+
+  it("rejects a stream that ends before the expected boundary", async () => {
+    await assert.rejects(readStoredObject(Readable.from([Buffer.from("abc")]), 4), {
+      message: "Share object is corrupt",
+    });
+  });
+
+  it("destroys a response with a mismatched content length before reading", async () => {
+    let read = false;
+    const stream = Readable.from(
+      (function* () {
+        read = true;
+        yield Buffer.from("abcd");
+      })(),
+    );
+    await assert.rejects(readStoredObject(stream, 4, 5), { message: "Share object is corrupt" });
+    assert.equal(read, false);
+    assert.equal(stream.destroyed, true);
   });
 });

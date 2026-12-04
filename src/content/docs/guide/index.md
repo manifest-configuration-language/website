@@ -10,3 +10,5 @@ MCLをKubernetes向けに使う手順と、ローカルのHelm Chart、Kustomize
 - [Helm Chart](./helm/)
 - [Kustomize](./kustomize/)
 - [依存ファイル](./dependencies/)
+- [関数とListの合成](./functions-and-lists/)
+- [プロジェクト設定](./project-configuration/)

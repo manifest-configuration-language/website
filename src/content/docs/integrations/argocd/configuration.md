@@ -16,7 +16,9 @@ CMP Plugin名は`mcl`です。Applicationのsourceには`plugin: {}`を設定す
 | `include-verify` | string | `false` | `verify`イベントをPostSync Hookに含める |
 | `kubernetes-version` | string | MCL既定値 | MCLの静的Kubernetes Schema検証に使うversion |
 
-Parameter Announcementの既定値はArgo CDから実行時パラメータとして渡らないため、プラグインが既定値を適用します。ファイルパスは相対パスに限定し、Symlinkを解決した後にソースディレクトリ内であることを検証します。重複キー、未知のPlugin Parameter、無効なJSONはエラーです。
+Parameter Announcementの既定値はArgo CDから実行時パラメータとして渡らないため、プラグインが既定値を適用します。重複キー、未知のPlugin Parameter、無効なJSONはエラーです。
+
+`parameter-files`には、Applicationのソースディレクトリ内にある通常のファイルを相対パスで指定します。Symlinkも解決先がソースディレクトリ内なら使えます。解決後に同じパスになる指定は重複として拒否します。読み取り上限は1ファイルあたり16 MiB、合計64 MiBです。
 
 ## Application Environment
 
@@ -38,6 +40,8 @@ MCLのparameter名は環境変数名と一致させてください。環境変�
 ## 入力ファイル追跡
 
 `mcl-argocd inputs`はMCL評価で読み込んだファイルと`parameter-files`をセミコロン区切りで出力します。このコマンドはUI Parameter Announcementではありません。出力は`argocd.argoproj.io/manifest-generate-paths`へ設定できます。Argo CDは相対パスをApplicationのsource pathから解決し、変更された入力に応じてApplicationの再調整を判断します。
+
+`parameter-files`にSymlinkを含むパスを指定すると、指定したパス、その途中のSymlink、解決先のパスを入力一覧に含めます。
 
 Argo CDのAnnotationは`;`を区切り文字に使うため、入力ファイルのpathに`;`が含まれる場合、`mcl-argocd inputs`は曖昧なpath一覧を出力せずエラーになります。その場合はファイル名を変更してください。
 

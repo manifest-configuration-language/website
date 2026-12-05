@@ -6,7 +6,7 @@ sidebar:
 
 ## 型
 
-`type`で構造型や型エイリアスを定義し、`let`に型注釈を付けられます。対応する型は`Null`、`Bool`、`Int`、`Decimal`、`String`、文字列リテラル型、`Any`、`List<T>`、`Map<String, T>`、`Function<T1, ..., Tn, R>`、`Node<T>`、Union、Map構造型です。`type DeploymentKind = "Deployment"`のように、二重引用符で囲んだ文字列をStringの値を一つに限定する型として定義できます。型エイリアスは`type Box<T> = {value: T}`のように型パラメーターを宣言でき、注釈では`Box<String>`のように型引数を指定します。`List<Box<String>>`のような入れ子の型も指定できます。`Node<T>`は`node:`で作成した値を表し、フィールドや添字の参照では中身の`T`として扱います。`node:`値には`Node<T>`または中身の型`T`を注釈できます。通常の`T`値は自動的に`Node<T>`へ変換しません。`ref(node)`は参照先の中身の型`T`を返します。Optionalフィールドはキー名の末尾に`?`を付けて表します。構造型は閉じた型で、必須フィールドの欠落と未定義フィールドをエラーにします。
+`type`で構造型や型エイリアスを定義し、`let`に型注釈を付けられます。対応する型は`Null`、`Bool`、`Int`、`Decimal`、`String`、文字列リテラル型、`Any`、`List<T>`、`Map<String, T>`、`Function<T1, ..., Tn, R>`、`Node<T>`、Union、Map構造型です。`type DeploymentKind = "Deployment"`のように、二重引用符で囲んだ文字列をStringの値を一つに限定する型として定義できます。型エイリアスは`type Box<T> = {value: T}`のように型パラメーターを宣言でき、注釈では`Box<String>`のように型引数を指定します。`List<Box<String>>`のような入れ子の型も指定できます。`Node<T>`は`node:`で作成した値を表し、フィールドや添字の参照では中身の`T`として扱います。`node:`値には`Node<T>`または中身の型`T`を注釈できます。通常の`T`値は自動的に`Node<T>`へ変換しません。`ref(node)`は参照先の中身の型`T`を返します。`len`、`contains`、`in`、`map`、`filter`などの読み取り操作は、通常のList/Mapと同じ結果をNodeに対して返します。`==`、`!=`、`clone`、`ref`はNodeの同一性を対象にし、要素がNodeであるListの検索も同一性で比較します。変換で生成したコレクションは元のNodeの同一性を継承しません。Optionalフィールドはキー名の末尾に`?`を付けて表します。構造型は閉じた型で、必須フィールドの欠落と未定義フィールドをエラーにします。
 
 ```mcl verify snapshot=reference-types-1 expect=0.name=api,0.ports.0.containerPort=8080
 type Port =

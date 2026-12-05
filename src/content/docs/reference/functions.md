@@ -116,6 +116,8 @@ let resources = kustomize.build(
 
 `std:lifecycle`の`attach(value, events, priority, wait, cleanup)`は、Map形式のManifestにライフサイクル情報を付けます。Bundleには適用できません。`events`には`bootstrap`、`before.create`、`after.create`、`before.update`、`after.update`、`before.delete`、`after.delete`、`before.rollback`、`after.rollback`、`verify`を指定できます。`cleanup`には`before-next-run`、`on-success`、`on-failure`を指定できます。`wait`は後段のExecutorへHook完了待機を要求するmetadataです。`mcl render`はHookを実行せず、`lifecycle.json`へ`wait`と`cleanup`を出力します。`priority`が小さいArtifactから出力します。
 
+`priority`は符号付き64ビット整数で、`-9223372036854775808`から`9223372036854775807`までを指定できます。範囲外の値は評価エラーです。`lifecycle.json`の`priority`は、JavaScriptなどで精度が失われないよう10進数の文字列として出力します。
+
 ```mcl verify snapshot=reference-functions-4 expect=empty,lifecycle.operation=create,lifecycle.artifacts.0.wait=true,lifecycle.artifacts.0.priority=-10,lifecycle.artifacts.0.events.0=before.create,lifecycle.artifacts.0.cleanup.0=before-next-run,lifecycle.artifacts.0.cleanup.1=on-success
 import "std:lifecycle" as lifecycle
 

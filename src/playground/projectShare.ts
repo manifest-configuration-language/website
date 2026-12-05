@@ -1,5 +1,5 @@
 import { projectSnapshotError } from "./projectValidation.js";
-import { validateSharedProjectDTO } from "../shared/sharedProjectDto.js";
+import { validateSharedProjectDTO } from "@mcl-website/shared";
 import type { ProjectFile } from "./types";
 
 type SharedProject = { source: string; files: Record<string, ProjectFile>; activePath?: string };

@@ -2,21 +2,31 @@ FROM node:24.22.0-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659b
 
 WORKDIR /src
 COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/api/package.json ./packages/api/
 RUN corepack enable pnpm \
     && pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm run build
 
+FROM node:24.22.0-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS api-build
+
+WORKDIR /src
+COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/api/package.json ./packages/api/
+RUN corepack enable pnpm \
+    && pnpm install --filter @mcl-website/api... --frozen-lockfile
+COPY packages/shared ./packages/shared
+COPY packages/api ./packages/api
+RUN pnpm --filter @mcl-website/api deploy --prod /out/src/api \
+    && rm -f /out/src/api/pnpm-lock.yaml /out/src/api/pnpm-workspace.yaml
+
 FROM node:24.22.0-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS api
 
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
-COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN corepack enable pnpm \
-    && pnpm install --prod --frozen-lockfile
-COPY src/api/migrate.js src/api/server.js src/api/snapshot.js src/api/storage.js ./src/api/
-COPY src/api/migrations ./src/api/migrations
-COPY src/shared/sharedProjectDto.js ./src/shared/
+COPY --from=api-build /out/src/api ./src/api
 USER 65532:65532
 EXPOSE 8080
 CMD ["node", "src/api/server.js"]

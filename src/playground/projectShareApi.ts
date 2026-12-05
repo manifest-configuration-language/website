@@ -1,10 +1,10 @@
 import type { TFunction } from "i18next";
-import type { SharedProjectDTO } from "../shared/sharedProjectDto.js";
+import type { SharedProjectDTO } from "@mcl-website/shared";
 import {
   maximumRequestBytes,
   serializeSharedProjectDTO,
   validateSharedProjectDTO,
-} from "../shared/sharedProjectDto.js";
+} from "@mcl-website/shared";
 
 export type CreatedShortShare = {
   id: string;

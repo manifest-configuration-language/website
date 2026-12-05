@@ -1,0 +1,25 @@
+{
+  "name": "@mcl-website/api",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "migrate.js",
+    "migrations",
+    "server.js",
+    "snapshot.js",
+    "storage.js"
+  ],
+  "type": "module",
+  "scripts": {
+    "migrate": "node migrate.js",
+    "test": "node --test *.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1155.0",
+    "@hono/node-server": "2.1.5",
+    "@mcl-website/shared": "workspace:*",
+    "hono": "4.13.13",
+    "ioredis": "6.0.0",
+    "postgres": "3.4.9"
+  }
+}

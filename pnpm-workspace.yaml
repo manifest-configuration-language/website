@@ -1,3 +1,6 @@
+packages:
+  - "packages/*"
+injectWorkspacePackages: true
 allowBuilds:
   esbuild: true
 minimumReleaseAge: 4320

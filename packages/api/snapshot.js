@@ -2,7 +2,7 @@ import {
   maximumRequestBytes,
   maximumSnapshotBytes,
   serializeSharedProjectDTO,
-} from "../shared/sharedProjectDto.js";
+} from "@mcl-website/shared";
 
 export { maximumRequestBytes, maximumSnapshotBytes, serializeSharedProjectDTO };
 

@@ -1,0 +1,19 @@
+{
+  "name": "@mcl-website/shared",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "sharedProjectDto.js",
+    "sharedProjectDto.d.ts"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./sharedProjectDto.d.ts",
+      "import": "./sharedProjectDto.js"
+    }
+  },
+  "dependencies": {
+    "@manifest-configuration-language/browser": "0.3.26"
+  }
+}

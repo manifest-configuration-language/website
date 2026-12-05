@@ -24,3 +24,5 @@ spec:
 Kubernetes Podには、例えば`emptyDir`を追加し、`/var/run/mcl-askpass`へrepo-serverとSidecarの両方からマウントします。両コンテナへ`ARGOCD_ASK_PASS_SOCK=/var/run/mcl-askpass/reposerver.sock`を設定します。Argo CDの[Git認証連携手順](https://argo-cd.readthedocs.io/en/release-3.6/operator-manual/config-management-plugins/#provide-git-credentials)では、socket用の専用volumeを使うよう推奨しています。
 
 Argo CDはApplicationのソースRepository認証情報をCMPへ問い合わせ可能にします。このプラグインは`ARGOCD_APP_SOURCE_REPO_URL`と一致するHTTPS Git URLにだけ認証情報を返し、異なるhostまたはrepository pathへの認証情報要求は拒否します。Git認証情報は評価される信頼済みRepositoryコードから利用可能になるため、利用Repositoryを信頼できる場合に限って有効にしてください。共有socketはArgo CD公式手順に従いrepo-serverとSidecar専用にします。
+
+認証情報を有効にした場合、プラグインは描画ごとに専用の一時キャッシュディレクトリを作成し、完了時に削除します。認証が必要な依存のキャッシュはApplication間・描画間で共有されません。認証情報を使わない場合だけ、`MCL_CACHE_DIRECTORY`の共有キャッシュを使用します。

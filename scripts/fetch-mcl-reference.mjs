@@ -67,7 +67,7 @@ const commandLinks = commandFiles.map((basename) => {
 });
 await writeFile(
   join(stagingRoot, "cli-commands", "index.md"),
-  `---\ntitle: "CLIコマンド"\n---\n\n# CLIコマンド\n\n${commandLinks.join("\n")}\n`,
+  `---\ntitle: "CLIコマンド"\n---\n\n# CLIコマンド\n\nこのCLIリファレンスはPlaygroundに同梱するMCL Language package version \`${version}\`から生成しています。現在の安定版CLIの動作と仕様は[CLIガイド](../cli/)を参照してください。\n\n${commandLinks.join("\n")}\n`,
   { flag: "wx" },
 );
 for (const [path, content] of files) {
@@ -83,10 +83,10 @@ for (const [path, content] of files) {
       { flag: "wx" },
     );
   } else if (path === "reference/stdlib-functions.md") {
-    const contentText = content.toString("utf8").replace(/^MCL version: `[^`]+`\n\n/, "");
+    const contentText = content.toString("utf8").replace(/^MCL version: `[^`]+`\n\n/m, "");
     await writeFile(
       join(stagingRoot, "stdlib-functions.md"),
-      `---\ntitle: "標準関数一覧"\n---\n\n${contentText}`,
+      `---\ntitle: "標準関数一覧"\n---\n\nこの標準関数一覧はPlaygroundに同梱するMCL Language package version \`${version}\`から生成しています。現在の標準関数の仕様は[標準関数ガイド](../functions/)を参照してください。\n\n${contentText}`,
       { flag: "wx" },
     );
   }

@@ -22,7 +22,25 @@ Kubernetes向け出力ではArtifact直下のListを拒否します。各Resourc
 
 ### Runtime parameters
 
-`mcl render`、`mcl check`、`mcl update`は`--parameter name=value`を受け付けます。同じparameterを複数回渡すとエラーになります。MCLは`import "std:context" as context`から`context.parameter("name")`を呼び、明示的に渡されたString値を取得します。未指定のparameterを参照すると評価エラーになります。parameterは環境変数や暗黙の外部状態から読み込まれません。
+エントリーモジュールでは、`param name: Type [= default]`で実行時parameterを宣言します。parameterには型が必要です。defaultを省略したparameterは実行時に値を渡す必要があり、defaultを指定したparameterはCLIから値を上書きできます。parameter宣言は型定義の後、通常の定義と`emit`より前に置きます。import先のモジュールでは宣言できません。
+
+`mcl render`、`mcl check`、`mcl explain`、`mcl diff`、`mcl update`、`mcl fetch`は、`--parameter name=<JSON value>`と`--parameter-file path.json`を受け付けます。JSON文字列を渡す場合は引用符を含め、例として`--parameter cluster='"production"'`を指定します。parameter fileはトップレベルがJSON objectのファイルです。複数のparameterとparameter fileを指定できますが、同じ名前を複数回渡すとエラーになります。宣言されていないparameter名もエラーになります。渡された値は宣言した型に適合する必要があります。複数クラスタ用のアプリケーションでは、アプリ側のdeployment recordでclusterとfeature profileを対応付け、ApplicationSetはprofile名をparameterとして指定できます。
+
+```mcl
+param cluster: String
+
+let configMap =
+  apiVersion: "v1"
+  kind: "ConfigMap"
+  metadata:
+    name: cluster
+
+emit configMap
+```
+
+```sh
+mcl check main.mcl --parameter cluster='"production"'
+```
 
 ### `check`
 

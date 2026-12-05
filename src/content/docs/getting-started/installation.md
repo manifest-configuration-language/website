@@ -30,4 +30,4 @@ mise use -g github:manifest-configuration-language/mcl
 mcl version
 ```
 
-次は[最初のManifest](./quickstart/)を作成します。
+次は[最初のManifest](/getting-started/quickstart/)を作成します。

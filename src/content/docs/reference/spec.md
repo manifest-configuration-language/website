@@ -6,7 +6,7 @@ sidebar:
 
 # 言語仕様
 
-このページはMCLの処理モデルを概説します。詳細は[構文と値](./syntax/)、[型](./types/)、[検証](./validation/)を参照してください。MCLはYAMLそのものではなく、Manifestなどの構造化データを生成するインデント形式の言語です。
+このページはMCLの処理モデルを概説します。詳細は[構文と値](/reference/syntax/)、[型](/reference/types/)、[検証](/reference/validation/)を参照してください。MCLはYAMLそのものではなく、Manifestなどの構造化データを生成するインデント形式の言語です。
 
 ## ソースファイル
 
@@ -46,4 +46,4 @@ MCLにはYAMLの暗黙型変換、シングルクォート、空でないイン�
 
 CLIの`check`はソースを解析・評価し、出力可能性とResource識別情報を検証します。`render`はBundleをYAMLまたはJSONへ出力します。Adapterで参照する外部データは`mcl update`でロックし、通常の評価ではロック済みキャッシュを使います。
 
-Parser、AST、Formatterを含む実装構造は[内部仕様](/internals/)で説明します。実際の文法、数値やファイルの上限、エラー条件は[構文と値](./syntax/)を正とします。このページは独立したEBNFではなく、現在の実装に沿った概要です。
+Parser、AST、Formatterを含む実装構造は[内部仕様](/internals/)で説明します。実際の文法、数値やファイルの上限、エラー条件は[構文と値](/reference/syntax/)を正とします。このページは独立したEBNFではなく、現在の実装に沿った概要です。

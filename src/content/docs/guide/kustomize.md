@@ -21,4 +21,4 @@ emit resources
 
 Git sourceを使う場合は、HTTPS Repository URLと40桁のcommit SHA-1を指定します。`mcl update`がsourceを取得してlockとキャッシュを更新します。通常の評価はロック済みキャッシュを参照し、ネットワークへ接続しません。ブランチ名、タグ名、短縮SHA、SSH sourceは指定できません。
 
-詳しくは[標準関数の仕様](../reference/functions/)、[外部依存の更新](../reference/cli/#update)を参照してください。
+詳しくは[標準関数の仕様](/reference/functions/)、[外部依存の更新](/reference/cli/#update)を参照してください。

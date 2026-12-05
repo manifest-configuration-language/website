@@ -43,4 +43,4 @@ Manifest、JSON Schema、Helm Chart、固定commitのGit sourceなど外部デ�
 
 プライベート依存先が社内CAで署名されている場合は、運用者が`MCL_EXTERNAL_CA_FILE`にPEM形式のCA証明書ファイルを指定できます。MCLはシステムCAを維持したまま指定CAを追加します。許可CIDR、Port、CAファイルは信頼された実行環境の設定として管理してください。許可範囲を広げると、Repository内の依存設定が接続できる宛先も増えるため、必要な宛先だけを指定し、信頼できないRepositoryを評価する環境では許可設定を使わないでください。
 
-詳しくは[モジュール](../reference/modules/)、[Adapter関数](../reference/functions/)、[CLIの依存更新](../reference/cli/#update)を参照してください。
+詳しくは[モジュール](/reference/modules/)、[Adapter関数](/reference/functions/)、[CLIの依存更新](/reference/cli/#update)を参照してください。

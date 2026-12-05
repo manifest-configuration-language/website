@@ -62,12 +62,21 @@ emit map(values, addOffset)
 
 関数呼び出しは`name(arg1, arg2)`の形式で、位置引数と名前付き引数を使えます。複数行呼び出しでは、最後の引数を含めて各引数の末尾にカンマが必要です。
 
-```mcl release-gap error=CallExpr
+```mcl verify snapshot=reference-functions-7 expect=0.name=api,0.replicas=3
+let base =
+  - name: "api"
+    replicas: 1
+let updates =
+  - name: "api"
+    replicas: 3
+
 let result = mergeByKey(
   existing = base,
   overrides = updates,
   key = "name",
 )
+
+emit each result
 ```
 
 - `len`はStringのUnicodeコードポイント数、Listの要素数、Mapのキー数を返します。

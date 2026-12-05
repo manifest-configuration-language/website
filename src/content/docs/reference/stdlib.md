@@ -6,7 +6,7 @@ sidebar:
 
 # 標準ライブラリ
 
-標準関数は名前を直接呼び出すか、`std:`モジュールをimportして使います。演算子と関数の仕様は[標準関数](./functions/)を参照してください。
+標準関数は名前を直接呼び出すか、`std:`モジュールをimportして使います。関数名・モジュール名・引数名の一覧は[生成された標準関数一覧](/reference/stdlib-functions/)、型検査と演算子・関数の詳細仕様は[標準関数](/reference/functions/)を参照してください。
 
 ```mcl verify snapshot=reference-stdlib-1 expect=0.distinctPorts.1=9090,0.key=mode
 import "std:list" as lists
@@ -33,27 +33,11 @@ emit output
 
 ## `std:core`
 
-| 関数       | 説明                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| `len`      | StringのUnicodeコードポイント数、Listの要素数、Mapのキー数を返します。それ以外の型はエラーです。 |
-| `replace`  | `with:`で既存フィールドを異なる型の値に置き換えるために使います。                                |
-| `clone`    | 値を複製し、含まれるNodeへ新しい同一性を割り当てます。                                           |
-
-`replace`は`with:`のフィールド値としてのみ使えます。新しいフィールドには使えません。
+`len`、`replace`、`clone`を提供します。`replace`は`with:`の既存フィールドを異なる型の値で置き換える場合にのみ使用でき、新しいフィールドには使えません。`clone`はNodeを含む値を複製し、新しいNode同一性を割り当てます。
 
 ## `std:list`
 
-| 関数         | 説明                                                                                                        |
-| ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `contains`   | Listの要素を比較します。第1引数がStringなら部分文字列を検索します。                                         |
-| `concat`     | 二つのListを順番に連結します。                                                                              |
-| `union`      | Listを連結し、重複する値を最初の出現位置に一つだけ残します。                                                |
-| `replaceAt`  | 0始まりの添字にある要素を置き換えます。添字が範囲外ならエラーです。                                         |
-| `mergeByKey` | 指定キーが同じMapを再帰合成し、一致しないoverrideを末尾に追加します。各List内のキー欠落や重複はエラーです。 |
-| `map`        | 各要素に1引数関数を適用し、元の順序で結果を返します。                                                       |
-| `filter`     | 述語が`true`を返す要素を元の順序で返します。                                                                |
-| `exactlyOne` | 述語が`true`を返す要素が一つだけの場合にその値を返します。それ以外はエラーです。                            |
-| `fold`       | Listを先頭から走査し、`combine(accumulator, value)`で値を集約します。                                       |
+List操作用の`contains`、`concat`、`union`、`flatten`、`replaceAt`、`mergeByKey`、`map`、`filter`、`exactlyOne`、`fold`を提供します。`contains`は第1引数がStringの場合は部分文字列検索になります。`mergeByKey`は指定キーでMapを再帰合成します。
 
 ```mcl verify snapshot=reference-stdlib-2 expect=0.total=17170,0.securePorts.1=9090
 import "std:list" as lists
@@ -74,30 +58,22 @@ emit output
 
 ## `std:map`
 
-| 関数    | 説明                                                                                       |
-| ------- | ------------------------------------------------------------------------------------------ |
-| `keyOf` | Mapに存在するStringキーを返します。Map以外、String以外のキー、存在しないキーはエラーです。 |
+`keyOf`はMapに指定したStringキーが存在することを確認してそのキー名を返します。
+
+## `std:crypto` と `std:hash`
+
+`std:crypto.sha256`は値を決定的なJSONバイト列へ変換して指定長の小文字16進SHA-256ダイジェストを返し、`std:hash.fnv1a64`は非暗号学的なFNV-1a 64-bitダイジェストを返します。
 
 ## Runtime parameters
 
-Runtime parameterは標準関数ではなく、エントリーモジュールの`param name: Type [= default]`宣言で定義します。型、default、CLIからの指定方法は[CLIのRuntime parameters](../cli/#runtime-parameters)を参照してください。
+Runtime parameterは標準関数ではなく、エントリーモジュールの`param name: Type [= default]`宣言で定義します。型、default、CLIからの指定方法は[CLIのRuntime parameters](/reference/cli/#runtime-parameters)を参照してください。
 
 ## `std:lifecycle`
 
-| 関数       | 説明                                                                                                                                                                 |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `attach`   | Manifest MapにLifecycle metadataを付けます。`value`はMap、`events`は空でないString List、`priority`はInt、`wait`はBool、`cleanup`はString Listである必要があります。 |
-
-`events`が受け付ける値は`bootstrap`、`before.create`、`after.create`、`before.update`、`after.update`、`before.delete`、`after.delete`、`before.rollback`、`after.rollback`、`verify`です。`cleanup`は`before-next-run`、`on-success`、`on-failure`を受け付けます。`mcl render`はHookを実行せず、`lifecycle.json`へ待機要件とcleanup設定を記録します。
+`attach`はManifest MapにLifecycle metadata（`events`、`priority`、`wait`、`cleanup`）を付与します。`events`が受け付ける値は`bootstrap`、`before.create`、`after.create`、`before.update`、`after.update`、`before.delete`、`after.delete`、`before.rollback`、`after.rollback`、`verify`です。`cleanup`は`before-next-run`、`on-success`、`on-failure`を受け付けます。`mcl render`はHookを実行せず、`lifecycle.json`へ待機要件とcleanup設定を記録します。
 
 ## Adapter
 
-Adapter関数は外部ファイルやChartを読み込み、Manifest Bundleを返します。パス制限、ロック、入力形式、オプションなどの詳細は[関数リファレンス](../functions/)を参照してください。
-
-| モジュールと関数    | 説明                                                                  |
-| ------------------- | --------------------------------------------------------------------- |
-| `std:manifest.load` | ローカルYAML Manifestまたはロック済みHTTPS Manifestを読み込みます。   |
-| `std:kustomize.build` | ローカルKustomize overlayまたは固定commitのGit sourceをビルドします。 |
-| `std:helm.render`   | ローカルまたはロック済みのHTTPS・OCI Chartをレンダリングします。      |
+Adapter関数（`std:manifest.load`、`std:kustomize.build`、`std:helm.render`）は外部ファイルやChartを読み込み、Manifest Bundleを返します。パス制限、ロック、入力形式、オプションなどの詳細は[関数リファレンス](/reference/functions/)を参照してください。
 
 例は[Manifest Adapter](/playground/?example=adapters%2Fmanifest)、[Kustomize Adapter](/playground/?example=adapters%2Fkustomize)、[Helm Adapter](/playground/?example=adapters%2Fhelm)をPlaygroundで確認できます。

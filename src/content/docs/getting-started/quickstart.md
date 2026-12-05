@@ -72,4 +72,4 @@ emit each deployments
 
 `emit`したListはYAML Sequenceとして1文書に出力されます。Kubernetes ResourceをListの各要素から出力するには`emit each`を使います。`mcl check`と`mcl render`は通常のListをArtifactとして出力することを拒否します。
 
-次は[合成と型](../tutorial/composition-and-types/)へ進み、共通値の再利用と変更方法を学びます。
+次は[合成と型](/tutorial/composition-and-types/)へ進み、共通値の再利用と変更方法を学びます。

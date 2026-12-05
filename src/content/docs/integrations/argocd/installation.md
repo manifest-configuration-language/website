@@ -6,7 +6,47 @@ title: "インストール"
 
 Argo CD v3.6.1のrepo-serverへCMP Sidecarを追加します。イメージはリリースタグまたは検証済みのマルチアーキテクチャDigestで固定してください。リリースイメージはGHCRで公開し、署名、SBOM、Provenanceを添付します。
 
-Helm Chartを使う場合は[PluginリポジトリのREADME](https://github.com/manifest-configuration-language/argocd-plugin#readme)にあるValuesを`repoServer.extraContainers`へ設定します。Helmを使わない場合は、既存overlayの`kustomization.yaml`に次のPatchを追加し、[Kustomize Patch](https://github.com/manifest-configuration-language/argocd-plugin/blob/main/examples/install/kustomize/argocd-repo-server-patch.yaml)を参照してください。
+Helm Chartを使う場合は`repoServer.extraContainers`へSidecarを追加し、共有ソケットと独立した一時領域をマウントしてください。SidecarのUIDは999で実行します（例は[PluginリポジトリのREADME](https://github.com/manifest-configuration-language/argocd-plugin#readme)でも確認できます）。
+
+```yaml
+repoServer:
+  volumes:
+    - name: mcl-tmp
+      emptyDir:
+        sizeLimit: 4Gi
+  extraContainers:
+    - name: mcl
+      image: ghcr.io/manifest-configuration-language/argocd-plugin:v0.1.4
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      volumeMounts:
+        - name: var-files
+          mountPath: /var/run/argocd
+        - name: plugins
+          mountPath: /home/argocd/cmp-server/plugins
+        - name: mcl-tmp
+          mountPath: /tmp
+      env:
+        - name: ARGOCD_EXEC_TIMEOUT
+          value: 10m
+        - name: MCL_CACHE_DIRECTORY
+          value: /tmp/mcl-cache
+configs:
+  params:
+    server.repo.server.timeout.seconds: "660"
+    controller.repo.server.timeout.seconds: "660"
+```
+
+Helmを使わない場合は、既存overlayの`kustomization.yaml`に次のPatchを追加し、[Kustomize Patch](https://github.com/manifest-configuration-language/argocd-plugin/blob/main/examples/install/kustomize/argocd-repo-server-patch.yaml)を参照してください。
 
 ```yaml
 patches:

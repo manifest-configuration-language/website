@@ -58,7 +58,7 @@ let container: Container =
 emit container
 ```
 
-フィールド名の末尾の`?`は省略可能なフィールドを表します。型注釈は値の検証に使われ、値自体を書き換えません。ジェネリック型やUnion型を含む型の詳細は[型リファレンス](../reference/types/)を参照してください。
+フィールド名の末尾の`?`は省略可能なフィールドを表します。型注釈は値の検証に使われ、値自体を書き換えません。ジェネリック型やUnion型を含む型の詳細は[型リファレンス](/reference/types/)を参照してください。
 
 ## フィールドの削除
 
@@ -78,4 +78,4 @@ let stable = base without:
 emit stable
 ```
 
-削除後も`base`は変更されません。次は[関数と検証](./functions-and-validation)へ進みます。
+削除後も`base`は変更されません。次は[関数と検証](/tutorial/functions-and-validation/)へ進みます。

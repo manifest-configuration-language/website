@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { syncDirectory, syncFileIfChanged, withContentLock } from "./content-helpers.mjs";
 
 const websiteRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const examplesRoot = join(websiteRoot, "src/content/docs/examples");
@@ -89,10 +90,9 @@ async function findEntrypoints(directory, matches = []) {
   return matches;
 }
 
-await rm(assetsRoot, { recursive: true, force: true });
-await mkdir(assetsRoot, { recursive: true });
 const examples = [];
 const usedSlugs = new Set();
+const desiredAssets = new Map();
 for (const sampleRoot of (await findEntrypoints(examplesRoot)).sort()) {
   const relativeRoot = relative(examplesRoot, sampleRoot).split(sep).join("/");
   const [categoryKey, ...slugParts] = relativeRoot.split("/");
@@ -108,9 +108,9 @@ for (const sampleRoot of (await findEntrypoints(examplesRoot)).sort()) {
   }
   const assetContents = `${JSON.stringify({ files }, null, 2)}\n`;
   const digest = createHash("sha256").update(assetContents).digest("hex").slice(0, 16);
-  const asset = `/playground-examples/${slug}.${digest}.json`;
-  await mkdir(dirname(join(assetsRoot, `${slug}.${digest}.json`)), { recursive: true });
-  await writeFile(join(assetsRoot, `${slug}.${digest}.json`), assetContents);
+  const assetRelativePath = `${slug}.${digest}.json`;
+  const asset = `/playground-examples/${assetRelativePath}`;
+  desiredAssets.set(assetRelativePath, assetContents);
   const preview = files["main.mcl"].split("\n").slice(0, 6).join("\n").trimEnd();
   examples.push({ ...metadata, category, slug, asset, preview });
 }
@@ -119,8 +119,6 @@ if (examples.length === 0) throw new Error("No Playground examples were found.")
 const unusedSlugs = Object.keys(catalog).filter((slug) => !usedSlugs.has(slug));
 if (unusedSlugs.length > 0)
   throw new Error(`Example catalog contains unknown slugs: ${unusedSlugs.join(", ")}`);
-await mkdir(dirname(output), { recursive: true });
-await writeFile(output, `${JSON.stringify(examples, null, 2)}\n`);
 
 const docs = [
   "---",
@@ -145,5 +143,10 @@ for (const category of new Set(examples.map((example) => example.category.ja))) 
     );
   }
 }
-await writeFile(join(examplesRoot, "index.mdx"), `${docs.join("\n")}\n`);
+
+await withContentLock(websiteRoot, "prepare-content", async () => {
+  await syncDirectory(assetsRoot, desiredAssets);
+  await syncFileIfChanged(output, `${JSON.stringify(examples, null, 2)}\n`);
+  await syncFileIfChanged(join(examplesRoot, "index.mdx"), `${docs.join("\n")}\n`);
+});
 console.log(`Prepared ${examples.length} local Playground examples.`);

@@ -210,11 +210,11 @@ importers:
         specifier: 1.7.0
         version: 1.7.0(@headless-tree/core@1.7.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@manifest-configuration-language/browser':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.1
+        version: 0.6.1
       '@manifest-configuration-language/language':
-        specifier: 0.6.0
-        version: 0.6.0(@codemirror/autocomplete@6.20.4)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)
+        specifier: 0.6.1
+        version: 0.6.1(@codemirror/autocomplete@6.20.4)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)
       '@mcl-website/shared':
         specifier: workspace:*
         version: link:packages/shared
@@ -313,8 +313,8 @@ importers:
   packages/shared:
     dependencies:
       '@manifest-configuration-language/browser':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.1
+        version: 0.6.1
 
 packages:
 
@@ -1086,12 +1086,12 @@ packages:
   '@lezer/yaml@1.0.4':
     resolution: {integrity: sha512-2lrrHqxalACEbxIbsjhqGpSW8kWpUKuY6RHgnSAFZa6qK62wvnPxA8hGOwOoDbwHcOFs5M4o27mjGu+P7TvBmw==}
 
-  '@manifest-configuration-language/browser@0.6.0':
-    resolution: {integrity: sha512-unstKokyH3jGCewZy/ZJnZdpBUsKcNYeJkKJvrAEHNzG7fpVJ76i50Z6GhJSuRmjWAoFV4DGGRmRGeuVdvVCZA==}
+  '@manifest-configuration-language/browser@0.6.1':
+    resolution: {integrity: sha512-NVlHN+4bdYHi3tfNLbKAs1oepwyRnK8qoKiMLcnCx051noM/zvZZoLGh1RPJe5fFtD7G+f+MK2DmSSEERQJxbw==}
     engines: {node: '>=24.22.0'}
 
-  '@manifest-configuration-language/language@0.6.0':
-    resolution: {integrity: sha512-aRxRyKmZ77CdWAQB0d2B0wgK/A6VXd6pKvEzoS1JCa2W2Tqw8j3Y5/fdoesMHkZFiwqZCm9hEl1/doywHGIC6A==}
+  '@manifest-configuration-language/language@0.6.1':
+    resolution: {integrity: sha512-74ctyUVm5ecVuK8FBG2CrlMjugcFiiw3NLQy88X0x3dmPphnvBEYxhNHEdwWFGL3xnVZl+4MO3McYSK33boxFA==}
     peerDependencies:
       '@codemirror/autocomplete': '>=6 <7'
       '@codemirror/language': '>=6 <7'
@@ -4401,12 +4401,12 @@ snapshots:
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.11
 
-  '@manifest-configuration-language/browser@0.6.0':
+  '@manifest-configuration-language/browser@0.6.1':
     dependencies:
       comlink: 4.4.2
       p-queue: 9.1.2
 
-  '@manifest-configuration-language/language@0.6.0(@codemirror/autocomplete@6.20.4)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)':
+  '@manifest-configuration-language/language@0.6.1(@codemirror/autocomplete@6.20.4)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/language': 6.13.1

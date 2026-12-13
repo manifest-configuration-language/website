@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
@@ -13,6 +13,9 @@ const cli = process.env.MCL_CLI || "mcl";
 const docs = "src/content/docs";
 const examples = JSON.parse(await read("src/playground/generatedExamples.json"));
 const fixtures = {
+  "include-worker": {
+    "worker.mcl": await read(docs + "/examples/projects/include-and-patch/worker.mcl"),
+  },
   "modules-container": {
     "components/container.mcl":
       "export let container =\n  securityContext:\n    allowPrivilegeEscalation: false\n",
@@ -97,6 +100,40 @@ async function lifecycle(source) {
   }
 }
 
+async function verifyProjectGuide() {
+  const guide = fromMarkdown(await read(join(docs, "guide/project-configuration.md")));
+  const directory = await mkdtemp(join(tmpdir(), "mcl-project-guide-"));
+  const run = (...args) => execFileSync(cli, args, { cwd: directory, encoding: "utf8" });
+  try {
+    await mkdir(join(directory, "apps/worker"), { recursive: true });
+    for (const path of ["mcl.toml", "apps/worker/app.json", "apps/worker/main.mcl"]) {
+      const block = guide.children.find(
+        (node) => node.type === "code" && node.meta === "project=" + path,
+      );
+      assert.ok(block, "Missing project guide example for " + path);
+      await writeFile(join(directory, path), block.value + "\n");
+    }
+    const entries = JSON.parse(run("entries", "--all", "--format", "json"));
+    assert.deepEqual(
+      entries.map((entry) => entry.variant),
+      ["east", "west"],
+    );
+    run("update", "--all");
+    run("fetch", "--all", "--locked");
+    run("check", "--all");
+    run("render", "--all", "--variant", "west", "--output-dir", "out");
+    const [config] = parseAllDocuments(
+      await read(join(directory, "out/west/apps/worker/main.yaml")),
+    );
+    assert.deepEqual(config.errors, []);
+    assert.equal(config.getIn(["data", "location"]), "Osaka");
+    assert.equal(config.getIn(["metadata", "name"]), "west");
+    assert.equal(config.hasIn(["metadata", "namespace"]), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 function* blocks(node) {
   if (node.type === "code" && node.lang === "mcl" && node.meta?.startsWith("verify")) yield node;
   for (const child of node.children ?? []) yield* blocks(child);
@@ -132,6 +169,8 @@ async function verify({ meta, value }) {
   }
 }
 
+await verifyProjectGuide();
+
 let failures = 0;
 for (const { slug, asset } of examples) {
   const { files } = JSON.parse(await read("public" + asset));
@@ -151,6 +190,17 @@ for (const { slug, asset } of examples) {
       assert.throws(
         () => render(unknownOverride, {}),
         /mergeByKey override has no matching base item/,
+      );
+    }
+    if (slug === "projects/include-and-patch") {
+      assert.deepEqual(
+        result.map((item) => item.kind),
+        ["ConfigMap", "Service"],
+      );
+      assert.equal(result[1].metadata.name, result[0].metadata.name);
+      assert.deepEqual(
+        result[1].spec.ports.map((item) => item.port),
+        [8080, 9090],
       );
     }
     if (slug === "projects/complete-application")

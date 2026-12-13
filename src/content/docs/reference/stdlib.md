@@ -58,11 +58,26 @@ emit output
 
 ## `std:string`
 
-`import "std:string" as string`の後に`string.contains(text, part)`で部分文字列を検索できます。
+`import "std:string" as string`の後に`string.contains(text, part)`で部分文字列を検索できます。`string.split(text, separator)`は空でない区切り文字で分割します。連続する区切りの間や末尾の空文字列も保持します。
 
 ## `std:map`
 
-`keyOf`はMapに指定したStringキーが存在することを確認してそのキー名を返します。
+`keyOf`はMapに指定したStringキーが存在することを確認してそのキー名を返します。`keys`はキーの文字列を辞書順で返します。
+
+```mcl verify snapshot=stdlib-sorted-keys-split expect=0.keys.0=api,0.keys.1=worker,0.names.1="",0.names.2=worker
+import "std:map" as maps
+import "std:string" as strings
+
+let replicas =
+  worker: 1
+  api: 3
+
+let result =
+  keys: maps.keys(replicas)
+  names: strings.split("api,,worker", ",")
+
+emit result
+```
 
 ## `std:crypto` と `std:hash`
 

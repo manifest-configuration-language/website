@@ -6,7 +6,7 @@ title: "インストール"
 
 Argo CD v3.6.1のrepo-serverへCMP Sidecarを追加します。イメージはリリースタグまたは検証済みのマルチアーキテクチャDigestで固定してください。リリースイメージはGHCRで公開し、署名、SBOM、Provenanceを添付します。
 
-以下の例では、[MCL SDK v0.6.1を組み込んだPlugin](/integrations/argocd/mcl-versions/) v0.3.0を使います。旧構文の`lifecycle.attach`を使っている場合は、Pluginの更新に合わせて`std:lifecycle`を明示的にimportし、オプションを[`lifecycle.AttachOptions`](/integrations/argocd/lifecycle/)にまとめてください。
+以下の例の`<release>`は、[CLIと同じMCL SDKを組み込んだPlugin](/integrations/argocd/mcl-versions/)の公開タグに置き換えてください。旧構文の`lifecycle.attach`を使っている場合は、Pluginの更新に合わせて`std:lifecycle`を明示的にimportし、オプションを[`lifecycle.AttachOptions`](/integrations/argocd/lifecycle/)にまとめてください。
 
 Helm Chartを使う場合は`repoServer.extraContainers`へSidecarを追加し、共有ソケットと独立した一時領域をマウントしてください。SidecarのUIDは999で実行します。
 
@@ -18,7 +18,7 @@ repoServer:
         sizeLimit: 4Gi
   extraContainers:
     - name: mcl
-      image: ghcr.io/manifest-configuration-language/argocd-plugin:v0.3.0
+      image: ghcr.io/manifest-configuration-language/argocd-plugin:<release>
       imagePullPolicy: IfNotPresent
       command: ["/var/run/argocd/argocd-cmp-server"]
       securityContext:

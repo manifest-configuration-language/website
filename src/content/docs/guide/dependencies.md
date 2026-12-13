@@ -35,7 +35,7 @@ emit configMap
 
 Manifest、JSON Schema、Helm Chart、固定commitのGit sourceなど外部データを参照するときは、`mcl update`で取得し、生成された`mcl.lock`の差分を確認します。HTTPS依存の取得では、最大10回のHTTPS redirectを追従し、HTTPへ降格するredirectは拒否します。通常の評価はlockとコンテンツキャッシュを照合するため、外部ネットワークへ接続しません。依存を追加または更新するときは、lockに記録されたdigestと取得元をレビューしてください。
 
-複数のアプリで1つの`mcl.lock`を共有する場合は、`mcl update apps`のようにアプリをまとめて更新します。別の環境では`mcl fetch --locked apps`でロックを変更せずにキャッシュを用意できます。[複数のエントリーファイルを指定する方法](/reference/cli/#update)も参照してください。
+[プロジェクトのentry](/guide/project-configuration/)を宣言した場合は、`mcl update --all`で全variantの依存を1つの`mcl.lock`にまとめます。ロックをコミットし、別の環境では`mcl fetch --all --locked`でロックを変更せずにキャッシュを用意します。[複数のエントリーファイルを指定する方法](/reference/cli/#update)も参照してください。
 
 ## ネットワーク制限
 

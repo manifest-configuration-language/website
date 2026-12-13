@@ -10,7 +10,7 @@ sidebar:
 
 ## ソースファイル
 
-ソースファイルには、先頭の`import`、値・関数・型・Ruleの定義、`emit`文、明示的な検証を記述します。モジュールは相対パスで読み込み、別モジュールから利用する定義には`export`を付けます。import先の出力と検証はエントリーファイルに記述します。
+ソースファイルには、先頭の`import`、値・関数・型・Ruleの定義、`emit`文、明示的な検証を記述します。モジュールは相対パスで読み込み、別モジュールから利用する定義には`export`を付けます。`import`は定義だけを参照します。別ファイルの出力も同じBundleに含めるときは[`include`](/reference/modules/)を使います。
 
 ```mcl verify snapshot=reference-spec-1 fixture=spec-defaults expect=0.metadata.name=catalog
 import "./defaults.mcl" as defaults
@@ -34,7 +34,7 @@ MCLにはYAMLの暗黙型変換、シングルクォート、YAMLのanchor・ali
 
 `let`定義は不変で、定義後の名前を参照できます。循環する値定義は評価前にエラーになります。関数は`fn`またはラムダで定義します。`type`は型名、`rule`は検証条件を定義します。`emit`で出力する値を指定し、複数の値は宣言順のYAML文書になります。Listを`emit`するとList全体が単一のYAML Sequence文書になります。`emit each`はListの要素を個別の出力として扱います。Kubernetes向けの`mcl check`と`mcl render`は通常のList Artifactを拒否し、各Resourceを`emit each`で出力するよう要求します。
 
-`with:`はMapを再帰合成し、右側を優先します。Listは右側全体で置き換えられます。Kubernetes Schemaによる合成は`std:manifest`から`manifest.merge(base, patch)`を明示的に呼び出します。`without:`は指定したMapフィールドを削除します。いずれも元の値を変更しません。
+`with:`はMapを再帰合成し、右側を優先します。Listを指定すれば全体を置き換えます。特定の1要素だけを合成するには[`update item where 条件:`](/reference/expressions/)を使います。Kubernetes Schemaによる合成は`std:manifest`から`manifest.merge(base, patch)`を明示的に呼び出します。`without:`は指定したMapフィールドを削除します。いずれも元の値を変更しません。
 
 ## 型検査と検証
 

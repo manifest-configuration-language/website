@@ -24,7 +24,7 @@ let resources = helm.render("charts/api", renderOptions)
 emit resources
 ```
 
-`kubeVersion`と`apiVersions`は必須です。Chartが参照するKubernetesのバージョンと追加APIを明示します。Chartの`values.schema.json`は指定した`values`を検証します。`operation`と`revision`はHelm Release contextへ渡します。
+Chartの分岐を特定のKubernetesバージョンや追加APIに合わせるときは`kubeVersion`と`apiVersions`を指定します。Chartの`values.schema.json`は指定した`values`を検証します。`operation`と`revision`はHelm Release contextへ渡します。
 
 ## 出力の再現性
 
@@ -34,6 +34,48 @@ emit resources
 
 ## リモートChart
 
-HTTPS ChartアーカイブまたはOCI Chartを使う場合は、`source`とChartの`version`を指定してから`mcl update`を実行します。更新時に取得したChartは`mcl.lock`と`.mcl/cache/`へ記録され、通常の評価ではキャッシュを使います。認証が必要なRegistryや、Helm Repository名からのChart解決には対応していません。
+HTTPS ChartアーカイブまたはOCI Chartを使う場合は、`source`とChartの`version`を指定してから`mcl update`を実行します。更新時に取得したChartは`mcl.lock`と`.mcl/cache/`へ記録され、通常の評価ではキャッシュを使います。認証が必要なRegistryには対応していません。
+
+HTTPSのHelm Repositoryを使う場合は、URL・Chart名・固定バージョンを1つのMapにまとめます。アーカイブのURLを自分で組み立てる必要はありません。
+
+```mcl fragment
+import "std:helm" as helm
+
+let chart =
+  repository: "https://charts.external-secrets.io"
+  chart: "external-secrets"
+  version: "2.12.0"
+
+let options =
+  releaseName: "external-secrets"
+  namespace: "external-secrets"
+
+emit each helm.render(chart, options)
+```
+
+`mcl update --all`は`index.yaml`から該当バージョンを解決し、ダウンロード先とSHA-256をlockに記録します。`latest`や範囲指定は使えません。`mcl fetch --all --locked`は記録済みのURLとdigestを使い、通常のrenderでindexを再解決しません。空のYAML文書はChart出力から除外されます。
+
+## 静的なHelmfileを共有する
+
+初期構築用のHelmfileと定常運用のMCLでChartのURL、バージョン、valuesを二重管理しないために、リリース名とnamespaceで選択できます。
+
+```mcl fragment
+import "std:helm" as helm
+
+let release = helm.releaseFromHelmfile("./helmfile.yaml", "agent", "monitoring")
+emit each helm.render(release.source, release.options)
+```
+
+`release.source`はChartの取得元、`release.options`はrelease名・namespace・valuesなどを含むMapです。Goテンプレートを実行する機能ではありません。依存をロックした後、`mcl export helmfile helmfile.yaml --output-dir ./out`でロック済みアーカイブを参照するHelmfileを生成できます。
+
+## ローカルChartをオフラインで持ち出す
+
+`Chart.lock`も同梱subchartもないローカルChartでは、`Chart.yaml`にHTTPSまたはOCIのリポジトリと固定バージョンを記述できます。MCLは`mcl.lock`から依存を解決します。次のコマンドは元のChartを変更せず、`charts/<名前>-<バージョン>.tgz`に検証済みのアーカイブを出力します。
+
+```sh
+mcl export chart ./charts/api --output-dir ./out/api
+```
+
+どちらのexportも事前に依存をロックして取得し、空の出力先を指定します。`helm dependency update`は実行しません。`Chart.lock`があるのに必要なsubchartが同梱されていない場合は、単独exportの前に`helm dependency build`で用意します。
 
 詳しくは[標準関数の仕様](/reference/functions/)、[ロックファイルの更新](/reference/cli/#update)を参照してください。

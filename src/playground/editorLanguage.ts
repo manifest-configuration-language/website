@@ -35,7 +35,7 @@ type LanguageServiceContext = {
   hoverRequest: Ref<number>;
 };
 
-function starterCompletions(t: TFunction<"starlight">) {
+export function starterCompletions(t: TFunction<"starlight">) {
   return [
     {
       trigger: "let",
@@ -54,9 +54,42 @@ function starterCompletions(t: TFunction<"starlight">) {
       }),
     },
     {
+      trigger: "resource",
+      completion: snippetCompletion(
+        'resource "${1:v1/ConfigMap}":\n  metadata:\n    name: "${2:worker}"\n  data:\n    ${3:key}: "${4:value}"${0}',
+        {
+          label: t("snippetResourceLabel"),
+          detail: t("snippetDetail"),
+          type: "keyword",
+        },
+      ),
+    },
+    {
+      trigger: "include",
+      completion: snippetCompletion(
+        'include "./${1:worker}.mcl" as ${2:worker} with:\n  namespace: "${3:sample}"${0}',
+        {
+          label: t("snippetIncludeLabel"),
+          detail: t("snippetDetail"),
+          type: "keyword",
+        },
+      ),
+    },
+    {
+      trigger: "update",
+      completion: snippetCompletion(
+        'update ${1:item} where ${1:item}.${2:name} == "${3:api}":\n  ${4:image}: "${5:example.test/api:v2}"${0}',
+        {
+          label: t("snippetUpdateLabel"),
+          detail: t("snippetDetail"),
+          type: "keyword",
+        },
+      ),
+    },
+    {
       trigger: "node",
       completion: snippetCompletion(
-        'node:\n  apiVersion: "${1:v1}"\n  kind: "${2:ConfigMap}"\n  metadata:\n    name: "${3:resource-name}"\n  data:\n    ${4:key}: "${5:value}"\n$0',
+        'node:\n  apiVersion: "${1:v1}"\n  kind: "${2:ConfigMap}"\n  metadata:\n    name: "${3:resource-name}"\n  data:\n    ${4:key}: "${5:value}"\n${0}',
         {
           label: t("snippetConfigMapLabel"),
           detail: t("snippetDetail"),

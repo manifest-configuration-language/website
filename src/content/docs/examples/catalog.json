@@ -463,5 +463,25 @@
       "ja": "中級",
       "en": "Intermediate"
     }
+  },
+  "projects/include-and-patch": {
+    "title": {
+      "ja": "ファイルをまたぐ参照と更新",
+      "en": "Include and patch resources"
+    },
+    "description": {
+      "ja": "子ファイルのConfigMapを参照し、ServiceのHTTPポートだけを変更します。",
+      "en": "Reference a ConfigMap from another file and update only the HTTP port of a Service."
+    },
+    "difficulty": {
+      "ja": "中級",
+      "en": "Intermediate"
+    },
+    "tags": [
+      "include",
+      "resource",
+      "ref",
+      "update"
+    ]
   }
 }

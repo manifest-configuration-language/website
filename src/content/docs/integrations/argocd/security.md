@@ -6,7 +6,7 @@ title: "セキュリティ"
 
 CMPは信頼されたRepositoryコードとして評価されます。SidecarはNon-root、Read-only Root Filesystem、Capabilitiesなしで実行します。既定ではGit認証情報の共有とGit内の実行モード維持を無効にします。
 
-Plugin ParameterのパスをShellへ渡しません。`main.mcl`とJSONファイルはSymlink解決後もソースディレクトリ内にあることを確認します。パラメータ、Secrets、環境変数の内容はログへ出力しません。Argo CDの`spec.source.plugin.env`はMCL parameterとして参照できるため、Secretを渡す場合は信頼できるRepositoryだけに限定し、生成ManifestにSecret値を含めないでください。
+Plugin ParameterのパスをShellへ渡しません。`main.mcl`とJSONファイルはSymlink解決後もソースディレクトリ内にあることを確認します。パラメータ、Secrets、環境変数の内容はログへ出力しません。Applicationの環境変数をMCLの引数には変換しません。入力は明示的なPlugin Parametersとプロジェクトのinventoryに限定し、どちらにもSecret値は置かないでください。
 
 MCL評価の制限時間は`ARGOCD_EXEC_TIMEOUT`から最大5秒（設定値の10%と5秒の小さい方）を引いた時間です。`10m`なら9分55秒、未設定や無効な値ならプラグイン内部の既定値は10分です。ロック済み外部依存だけを取得します。Manifest生成のために依存Lockを更新しません。評価失敗、Lifecycle競合、空出力の既定状態ではManifestを返さないため、失敗した生成結果によるPruneを防ぎます。意図的な空出力は`allow-empty: 'true'`で明示します。
 

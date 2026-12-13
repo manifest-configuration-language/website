@@ -268,6 +268,9 @@ export const resources = {
       snippetLetLabel: "let declaration",
       snippetEmitLabel: "emit statement",
       snippetConfigMapLabel: "ConfigMap resource",
+      snippetResourceLabel: "resource declaration",
+      snippetIncludeLabel: "include fragment",
+      snippetUpdateLabel: "update a List item",
       snippetDetail: "MCL snippet",
       standardLibraryReference: "Standard library reference",
       sourceSizeLimit: "MCL source limit: {{size}} KiB",
@@ -547,6 +550,9 @@ export const resources = {
       snippetLetLabel: "let宣言",
       snippetEmitLabel: "emit文",
       snippetConfigMapLabel: "ConfigMapリソース",
+      snippetResourceLabel: "resource宣言",
+      snippetIncludeLabel: "includeでファイルを追加",
+      snippetUpdateLabel: "updateでListの1件を変更",
       snippetDetail: "MCLスニペット",
       standardLibraryReference: "標準関数リファレンス",
       sourceSizeLimit: "MCLソースの上限は{{size}} KiBです",
@@ -827,6 +833,9 @@ declare global {
       snippetLetLabel: string;
       snippetEmitLabel: string;
       snippetConfigMapLabel: string;
+      snippetResourceLabel: string;
+      snippetIncludeLabel: string;
+      snippetUpdateLabel: string;
       snippetDetail: string;
       standardLibraryReference: string;
       sourceSizeLimit: string;

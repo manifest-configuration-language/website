@@ -4,6 +4,8 @@ title: "Lifecycle"
 
 # Lifecycle
 
+`include`先の出力も同じentryのBundleに含まれます。Chartが返すListを`update`で変更した場合も、元のArtifactのLifecycle情報を利用します。プロジェクトの`group = "bootstrap"`は所有者を区別する区分であり、各Artifactの`bootstrap`イベントとは別です。
+
 Lifecycle付きArtifactをCreate、Update、Delete操作としてMCLにレンダリングし、各document referenceを使ってLifecycleとManifestを対応付けます。CreateとUpdateで`main`のResource集合と各Resourceの内容が一致しない場合は、Manifest生成に失敗します。例えばHelmの`.Release.IsInstall`で通常Resourceを初回だけ出力することはできません。Argo CDは初回も更新時も同じ望ましい状態を同期するためです。`allow-empty`でもこの検査は無効になりません。
 
 | MCL Lifecycle | Argo CD出力 |

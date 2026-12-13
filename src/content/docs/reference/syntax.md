@@ -10,20 +10,18 @@ sidebar:
 - 文字列は二重引用符で囲みます。暗黙の文字列変換はありません。
 - `let`は値を定義し、`emit`は出力対象を明示します。
 - 値の合成と検証を分けます。検証は値を書き換えません。
-- コア言語はKubernetes固有のフィールドや意味を持ちません。
+- 通常のMapと`node`に加えて、KubernetesのGVKが固定された値には`resource`を使えます。
 - 外部入力と出力は決定的に処理し、同じ入力から同じ出力を生成します。
 
 ## ファイル構造
 
-ファイルは`import`、型と`let`の定義、`emit`文から構成されます。`import`は定義より前に書き、`emit`は定義より後に書きます。複数の値を出力すると、YAMLの複数ドキュメントになります。`emit each values`はListの各要素を独立した出力として追加します。Artifact直下のListはKubernetes向け出力で拒否されるため、Listを複数のManifestとして出力するときは`emit each`を使います。トップレベル文の順序が出力順序になります。
+定義を読み込む`import`、実行時の入力`param`、型と`let`の定義、出力を合成する[`include`](/reference/modules/#同じbundleに出力するinclude)、`emit`文を使います。`import`は定義より前に書き、`emit`は定義より後に書きます。複数の値を出力すると、YAMLの複数ドキュメントになります。`emit each values`はListの各要素を独立した出力として追加します。Artifact直下のListはKubernetes向け出力で拒否されるため、Listを複数のManifestとして出力するときは`emit each`を使います。トップレベル文の順序が出力順序になります。
 
 MCLソースはエントリーファイル、import先、文字列からの解析のいずれも1ファイル16 MiBまでです。
 
 ```mcl verify snapshot=reference-syntax-1 expect=0.metadata.name=sample,0.data.MODE=production
 let name = "sample"
-let resource =
-  apiVersion: "v1"
-  kind: "ConfigMap"
+let resource = resource "v1/ConfigMap":
   metadata:
     name: name
   data:

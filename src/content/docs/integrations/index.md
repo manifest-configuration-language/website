@@ -12,6 +12,8 @@ MCL CLI、VS Code拡張、Argo CD Pluginを組み合わせて、ローカル開�
 
 [CLI をインストール](/getting-started/installation/)し、VS Code を起動する環境で `mcl version` を実行できることを確認します。`.mcl` ファイルを開くと、拡張が既定で `mcl lsp` を起動します。定義への移動と名前の変更も利用できます。
 
+`resource`、`include`、`update`のスニペットを使うには、拡張とCLIを合わせて更新してください。宣言したentryではinventoryのvariantに沿って診断されます。`include`のパスから別ファイルの定義に移動できます。[Playgroundの例](/playground/?example=projects%2Finclude-and-patch)でもこの3つの構文を試せます。
+
 CLI が見つからない場合は、設定で `@ext:walnuts1018.mcl-vscode` を検索し、`mcl.server.path` に実行ファイルの絶対パスを指定します。Windows では `mcl.exe` を指定します。起動引数を変更する場合だけ `mcl.server.args` を設定します。既定値は `["lsp"]` です。どちらの設定を変更してもサーバーは自動で再起動します。
 
 - フォルダーが1つなら、`./bin/mcl` などの相対パスはそのフォルダーが基準です。`${workspaceFolder}/bin/mcl` も使えます。
@@ -32,3 +34,7 @@ CLI が見つからない場合は、設定で `@ext:walnuts1018.mcl-vscode` を
 Pluginの導入にはArgo CD v3.6.1が必要です。運用手順は[インストール](/integrations/argocd/installation/)、[設定](/integrations/argocd/configuration/)、[Lifecycle](/integrations/argocd/lifecycle/)、[OpenTelemetry](/integrations/argocd/observability/)、[セキュリティ](/integrations/argocd/security/)、[トラブルシューティング](/integrations/argocd/troubleshooting/)、[MCL SDKとLockの互換性](/integrations/argocd/mcl-versions/)を参照してください。
 
 Argo CD PluginはManifestを生成するもので、Kubernetes APIへ直接適用しません。Sync、Diff、Health、Pruneなどの動作はArgo CDが管理します。
+
+## Renovate
+
+[共有プリセット](/integrations/renovate/)を使うと、アプリ側で依存の正規表現を保守せずに、Chart・コンテナイメージ・直接参照するCRDなどの更新を検出できます。

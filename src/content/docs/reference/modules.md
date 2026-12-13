@@ -6,7 +6,7 @@ sidebar:
 
 ## モジュール
 
-相対パスのMCLファイルを`import`で読み込み、`export let`、`export type`、`export rule`で公開された定義を別モジュールから参照できます。インポートしたモジュール内の`emit`と`validate`はエラーになります。出力と検証はエントリーファイルに記述します。エントリーファイルから親ディレクトリを上へ探索し、最も近い`mcl.toml`があるディレクトリをプロジェクトルートにします。`mcl.toml`がない場合は、エントリーファイルのディレクトリをルートとして扱います。import先はプロジェクトルート内に限定し、シンボリックリンクを通じたルート外への参照も拒否します。`mcl.lock`と`.mcl/cache/`もプロジェクトルートに置きます。
+相対パスのMCLファイルを`import`で読み込み、`export let`、`export type`、`export rule`で公開された定義を別モジュールから参照できます。インポートしたモジュール内の`emit`と`validate`はエラーになります。同じ出力に複数のファイルを参加させるには`include`を使います。エントリーファイルから親ディレクトリを上へ探索し、最も近い`mcl.toml`があるディレクトリをプロジェクトルートにします。`mcl.toml`がない場合は、エントリーファイルのディレクトリをルートとして扱います。import先はプロジェクトルート内に限定し、シンボリックリンクを通じたルート外への参照も拒否します。`mcl.lock`と`.mcl/cache/`もプロジェクトルートに置きます。
 
 ```mcl verify snapshot=reference-modules-1 fixture=modules-container expect=0.name=api
 import "./components/container.mcl" as defaults
@@ -52,3 +52,51 @@ let container: types.Container =
   image: "example.test/api:v1"
 emit container
 ```
+
+## 同じBundleに出力するinclude
+
+`worker.mcl`の`emit`を、呼び出し元の`include`の位置で実行します。ファイルをまたいでも`ref`は同じBundle内の最終的なNodeを参照します。
+
+```mcl fragment
+# worker.mcl
+param namespace: String
+
+export let config = resource "v1/ConfigMap":
+  metadata:
+    name: "worker"
+    namespace: namespace
+  data:
+    mode: "active"
+
+emit config
+```
+
+```mcl verify snapshot=include-worker fixture=include-worker expect=0.kind=ConfigMap,0.metadata.namespace=sample,1.kind=Service,1.metadata.name=worker,1.spec.ports.0.port=8080,1.spec.ports.1.port=9090
+include "./worker.mcl" as worker with:
+  namespace: "sample"
+
+let service = resource "v1/Service":
+  metadata:
+    name: ref(worker.config).metadata.name
+    namespace: ref(worker.config).metadata.namespace
+  spec:
+    ports:
+      - name: "http"
+        port: 80
+        protocol: "TCP"
+      - name: "metrics"
+        port: 9090
+        protocol: "TCP"
+
+let revised = service with:
+  spec:
+    ports:
+      update item where item.name == "http":
+        port: 8080
+
+emit revised
+```
+
+子は親の変数を暗黙に参照しません。`with:`で子の`param`に値を渡し、`as`で指定した名前から子の`export`だけを参照します。引数が不要なら`with:`、公開値を参照しないなら`as`を省略できます。例えば`include "./labels.mcl"`だけでも子の出力は追加されます。
+
+パスにはプロジェクト内の文字列リテラルを指定します。入れ子は可能ですが、循環や、別の相対パスで同じファイルを繰り返し読み込むことはできません。複数インスタンスを作る場合は関数を使います。

@@ -76,7 +76,32 @@ mcl check main.mcl --parameter cluster='"production"'
 
 ### `update`
 
-`mcl update`は`main.mcl`を評価し、参照されたHTTPS Manifest、Schema、HTTPSまたはOCI Helm Chart、固定commitのGit sourceを取得して`mcl.lock`とコンテンツキャッシュを更新します。ロックにはMCL、Go、Helm、Kustomize API、kyamlのバージョンとビルドのVCS revision・modified状態を記録し、異なるツールチェーンでの通常評価を拒否します。コンテンツdigestはlock更新後の整合性と再現性を確認しますが、初回取得内容の発行者や真正性は確認しません。依存の初回追加とlock更新差分は利用者がレビューしてください。正式リリースのversionはビルド時にldflagsで注入でき、`mcl version`はversion、revision、modified状態を表示します。VCS情報を取得できないビルドではversion表示に`unknown`を使い、ロックのrevisionとmodified状態は空値として扱います。modified状態は未コミット変更の有無だけを記録し、同じrevision上の異なる未コミット差分は区別しません。既存のv1・v2ロックやツールチェーン情報が異なるロックは`mcl update`で更新します。別のエントリーファイルを使う場合は`mcl update <file>`を指定します。Manifest、Schema、Helm Chart、Git sourceの外部接続ではIPを検査し、loopback、private、link-local、multicast、unspecified、予約済み範囲のIPを返すホストを拒否します。HTTPS接続は環境proxyを使わず、検査した公開IPへ直接接続します。ロック更新中に評価または依存リソースの検証が失敗した場合、`mcl.lock`は更新しません。
+`mcl update`は、指定したエントリーファイルから参照されるHTTPS Manifest、Schema、HTTPSまたはOCI Helm Chart、固定commitのGit sourceを取得し、プロジェクトの`mcl.lock`を置き換えます。引数を省略すると、現在のディレクトリの`main.mcl`だけが対象です。
+
+MCL 0.6.2以降では、複数のファイルやディレクトリをまとめて指定できます。例として、`mcl.toml`のあるディレクトリから、次のどちらかを実行します。
+
+```sh
+mcl update apps
+mcl update apps/api/main.mcl apps/web/main.mcl
+```
+
+ディレクトリを指定すると、その配下の`main.mcl`を再帰的に探します。`.git`と`.mcl`の配下には入らず、探索中にシンボリックリンクをたどりません。対象がないディレクトリ、別の`mcl.toml`を含むサブディレクトリ、異なるプロジェクトルートをまたぐ入力はエラーになります。
+
+各ファイルは同じパラメーターで個別に評価され、すべて成功したときだけ依存を1つのロックにまとめて保存します。**指定しなかったアプリだけが使う依存はロックから削除されます。** 同じロックを共有するアプリは、別々に更新せず一度に指定してください。既定では全Lifecycle操作を評価します。`--operation create`などで絞り込む場合は、ほかの操作でだけ使う依存がないか確認してください。
+
+ロックにはMCL、Go、Helm、Kustomize API、kyamlのバージョンとビルドのVCS revision・modified状態も記録します。これらは生成環境の記録で、ツールチェーンの違いだけを理由に評価を拒否することはありません。コンテンツのdigestは初回取得元の真正性を保証しないため、更新時に取得元とロックの差分を確認してください。[外部依存の接続制限](/guide/dependencies/#ネットワーク制限)も適用されます。
+
+### `fetch`
+
+`mcl fetch --locked`は、指定したファイルやディレクトリで必要な依存を`mcl.lock`の記録に従って取得し、digestを検証してキャッシュします。ロックは書き換えません。入力を1つ以上指定します。ディレクトリの探索範囲とプロジェクトルートの制約は`update`と同じです。
+
+```sh
+mcl fetch --locked apps
+mcl check apps/api/main.mcl
+mcl render apps/web/main.mcl
+```
+
+既定では通常の評価で使う依存だけを取得します。操作ごとに依存が異なる場合は、`--operation create --operation delete`のように必要な操作を指定してください。
 
 ### `lsp`
 

@@ -1,0 +1,23 @@
+include "./worker.mcl" as worker with:
+  namespace: "sample"
+
+let service = resource "v1/Service":
+  metadata:
+    name: ref(worker.config).metadata.name
+    namespace: ref(worker.config).metadata.namespace
+  spec:
+    ports:
+      - name: "http"
+        port: 80
+        protocol: "TCP"
+      - name: "metrics"
+        port: 9090
+        protocol: "TCP"
+
+let revised = service with:
+  spec:
+    ports:
+      update item where item.name == "http":
+        port: 8080
+
+emit revised

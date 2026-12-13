@@ -8,9 +8,31 @@ sidebar:
 
 各コマンドの構文、オプション、サブコマンドの一覧は[生成されたCLIリファレンス](../cli-commands/)を参照してください。このページでは、コマンドの動作とMCL固有の制約を説明します。
 
+### プロジェクト全体の操作
+
+最寄りの`mcl.toml`に[entryとvariant](/guide/project-configuration/)を宣言したプロジェクトでは、ファイル名の代わりに`--all`を使います。別のディレクトリからは`--project-dir k8s`のように、`mcl.toml`のあるディレクトリを指定します。
+
+```sh
+mcl entries --all --format json
+mcl update --all
+mcl fetch --all --locked
+mcl check --all --jobs 2
+mcl lint --all --jobs 2
+mcl render --all --variant west --output-dir snapshots
+mcl diff --all --from ../base/k8s --to ./k8s --format json
+```
+
+- `entries`はファイルの評価やネットワーク接続をせずに対象を一覧にします。JSONにはparameterも含まれるため、inventoryには秘密情報を書かないでください。
+- `--variant`は対象の絞り込みです。名前が一致しない場合は失敗します。`--all`にentryのパスや任意のparameter上書きを組み合わせることはできません。
+- `update`で依存とSchemaを解決し、`fetch --locked`で別環境に復元します。`check`では同じvariant・groupの所有者、参照、Ruleも検証します。`--jobs`は並列評価数の上限です。
+- `render --all`では`--output-dir`が必要です。通常の出力は`<出力先>/<variant>/<entryの相対パスから.mclを除いた部分>.yaml`です。variantなしでは`_default`、`--format json`では拡張子`.json`を使います。Lifecycle出力は同じ階層のディレクトリにphaseごとのファイルと`lifecycle.json`を保存します。
+- `diff --all`では2つのプロジェクトを比較し、Resourceの追加・削除・所有者の移動などを確認できます。変更のあったフィールドを示し、Secretの値を表示しません。
+
+`mcl fmt --check .`や`mcl fmt -w .`はディレクトリ以下のMCLソースを対象にします。entry以外のモジュールやinclude先を含めて整形できます。
+
 ### 組み込みScope情報
 
-MCLはKubernetes APIサーバーに接続せず、kubeconfigも読み込みません。組み込みKindとBundle内CRDからscopeを判定します。scopeが不明なResourceも出力できるため、Kindの一覧をプロジェクト設定で管理する必要はありません。未知のResourceでは宣言されたnamespaceを重複判定と`diff`の識別情報に使います。
+MCLはKubernetes APIサーバーに接続せず、kubeconfigも読み込みません。組み込みKindとBundle内CRD、[プロジェクトのSchema](/guide/project-configuration/#crd-schema)からscopeを判定します。未知のResourceでは宣言されたnamespaceを重複判定と`diff`の識別情報に使います。
 
 ### `render`
 
@@ -18,7 +40,7 @@ Kubernetes向け出力ではArtifact直下のListを拒否します。各Resourc
 
 `mcl render <file>`はファイルを解析・評価し、`main` phaseのArtifactをYAMLで標準出力に書き込みます。`--format json`を指定するとArtifactをJSON配列として出力します。JSON内の整数とDecimalは元の数値表現を保ちます。`apiVersion`、`kind`、`metadata.name`から識別できるResourceは、scopeが分かる場合にscopeに応じたnamespace検査と重複検査を行います。scopeが分からないResourceも出力でき、重複検査ではAPI group、Kind、宣言されたnamespace、nameを使います。重複キーにAPI versionは含めません。Bundle内にあるCRDは`spec.group`、`spec.names.kind`、`spec.names.plural`、`spec.scope`からResource descriptorを作ります。CRDの`spec.group`、`spec.names.kind`、`spec.names.plural`は空にできません。`spec.scope`は`Namespaced`または`Cluster`を指定し、その他の値はレンダリングエラーになります。Namespaced Resourceはnamespace省略時に`default`を使い、Cluster-scoped Resourceは`metadata.namespace`を指定するとエラーになります。`apiVersion`、`kind`、`metadata.name`などの識別情報を持たない一般的なYAML値は、Resource重複検査の対象外です。`mcl render --phase <event> <file>`は指定したLifecycle eventのArtifactを出力します。phase内ではpriorityの昇順で出力します。`mcl render --operation <name> --output-dir <directory> <file>`は操作に必要なYAMLファイルと`lifecycle.json`を出力先ディレクトリに書き込み、指定した操作種別をHelm Chartの評価にも適用します。`--format json`を併用すると、各phaseファイルをJSON配列として出力し、拡張子を`.json`にします。`lifecycle.json`の`documents`はJSON配列内の1始まりのArtifact位置を参照します。操作名は`create`、`update`、`delete`、`rollback`、`verify`です。`mcl render --operation`を使う場合、`helm.render`の`operation`指定はCLIの操作種別で上書きされます。出力先ディレクトリが空なら初回生成します。既存の出力先は`.mcl-manifest.json`と生成ファイルの内容を照合し、MCLが管理していないファイルや変更された生成ファイルがある場合は置換しません。`lifecycle.json`の`artifacts`各要素には`documents`配列があり、Artifactが出力されるphaseファイル名と、そのファイル内の1始まりの位置を記録します。複数のLifecycle eventで出力されるArtifactには参照が複数記録されます。参照順は固定ファイル順、各ファイル内のphase順、phase内のpriority順です。`index`はBundle内の0始まりのArtifact位置を示します。ファイルの生成前に入力を評価し、評価またはレンダリングに失敗した場合は出力先を変更しません。
 
-組み込みscope情報はよく使われるKindの一部を扱います。未登録のKindも出力でき、同じBundleにCRDがあればそのscopeで検査します。scopeが分かるCluster-scoped Resourceは`metadata.namespace`を指定できません。
+同じBundleにCRDがあればそのscopeで検査します。Kubernetesプロジェクトでは未解決のSchemaを残さないよう、Chartに含まれないCRDの取得元を設定してください。scopeが分かるCluster-scoped Resourceは`metadata.namespace`を指定できません。
 
 ### Runtime parameters
 
@@ -76,9 +98,9 @@ mcl check main.mcl --parameter cluster='"production"'
 
 ### `update`
 
-`mcl update`は、指定したエントリーファイルから参照されるHTTPS Manifest、Schema、HTTPSまたはOCI Helm Chart、固定commitのGit sourceを取得し、プロジェクトの`mcl.lock`を置き換えます。引数を省略すると、現在のディレクトリの`main.mcl`だけが対象です。
+`mcl update`は、指定したエントリーファイルから参照されるHTTPS Manifest、Schema、HTTPSまたはOCI Helm Chart、固定commitのGit sourceを取得し、プロジェクトの`mcl.lock`を更新します。引数を省略すると、現在のディレクトリの`main.mcl`だけが対象です。
 
-MCL 0.6.2以降では、複数のファイルやディレクトリをまとめて指定できます。例として、`mcl.toml`のあるディレクトリから、次のどちらかを実行します。
+複数のファイルやディレクトリをまとめて指定することもできます。例として、`mcl.toml`のあるディレクトリから、次のどちらかを実行します。
 
 ```sh
 mcl update apps
@@ -87,13 +109,13 @@ mcl update apps/api/main.mcl apps/web/main.mcl
 
 ディレクトリを指定すると、その配下の`main.mcl`を再帰的に探します。`.git`と`.mcl`の配下には入らず、探索中にシンボリックリンクをたどりません。対象がないディレクトリ、別の`mcl.toml`を含むサブディレクトリ、異なるプロジェクトルートをまたぐ入力はエラーになります。
 
-各ファイルは同じパラメーターで個別に評価され、すべて成功したときだけ依存を1つのロックにまとめて保存します。**指定しなかったアプリだけが使う依存はロックから削除されます。** 同じロックを共有するアプリは、別々に更新せず一度に指定してください。既定では全Lifecycle操作を評価します。`--operation create`などで絞り込む場合は、ほかの操作でだけ使う依存がないか確認してください。
+各ファイルは同じパラメーターで個別に評価され、すべて成功したときだけ依存を1つのロックにまとめて保存します。個別の更新や`--variant`による絞り込みではほかのentryの依存を維持します。不要な依存を取り除くには全対象の`mcl update --all`を実行します。既定では全Lifecycle操作を評価します。`--operation create`などで絞り込む場合は、ほかの操作でだけ使う依存がないか確認してください。
 
 ロックにはMCL、Go、Helm、Kustomize API、kyamlのバージョンとビルドのVCS revision・modified状態も記録します。これらは生成環境の記録で、ツールチェーンの違いだけを理由に評価を拒否することはありません。コンテンツのdigestは初回取得元の真正性を保証しないため、更新時に取得元とロックの差分を確認してください。[外部依存の接続制限](/guide/dependencies/#ネットワーク制限)も適用されます。
 
 ### `fetch`
 
-`mcl fetch --locked`は、指定したファイルやディレクトリで必要な依存を`mcl.lock`の記録に従って取得し、digestを検証してキャッシュします。ロックは書き換えません。入力を1つ以上指定します。ディレクトリの探索範囲とプロジェクトルートの制約は`update`と同じです。
+`mcl fetch --locked`は、指定したファイルやディレクトリで必要な依存を`mcl.lock`の記録に従って取得し、digestを検証してキャッシュします。ロックは書き換えません。個別に取得するときは入力を1つ以上指定します。ディレクトリの探索範囲とプロジェクトルートの制約は`update`と同じです。
 
 ```sh
 mcl fetch --locked apps
@@ -102,6 +124,12 @@ mcl render apps/web/main.mcl
 ```
 
 既定では通常の評価で使う依存だけを取得します。操作ごとに依存が異なる場合は、`--operation create --operation delete`のように必要な操作を指定してください。
+
+### `export helmfile`と`export chart`
+
+`mcl export helmfile helmfile.yaml --output-dir ./out`は、[静的なHelmfile](/guide/helm/#静的なhelmfileを共有する)とlockを使って、ローカルChartアーカイブを参照するHelmfileを生成します。Chartのバージョンを再解決する操作ではありません。
+
+ローカルChartを別の環境へ持ち出す場合は`mcl export chart ./charts/agent --output-dir ./out/agent`を使います。`mcl.lock`とキャッシュにある検証済みの依存アーカイブを含めて出力します。どちらも空の出力先を指定してください。
 
 ### `lsp`
 

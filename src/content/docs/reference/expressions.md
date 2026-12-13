@@ -119,3 +119,28 @@ emit service
 ```
 
 遅延参照は標準関数の引数やBool式の中でも解決します。
+
+## Listの1件だけを更新する
+
+`with:`の右辺にList全体を書く代わりに`update 要素 where 条件:`を使うと、該当要素だけを再帰的に合成します。
+
+```mcl verify snapshot=update-ports expect=0.ports.0.port=8080,0.ports.0.targetPort=80,0.ports.1.port=9090
+let ports =
+  - name: "http"
+    port: 80
+  - name: "metrics"
+    port: 9090
+
+let revised = ports with:
+  update item where item.name == "http":
+    port: 8080
+    targetPort: item.port
+
+let result =
+  ports: revised
+emit result
+```
+
+条件はBoolで、**一致は必ず1件**です。0件でも複数件でも失敗するので、Chart更新で変更対象のコンテナ名が変わっても見逃しません。条件と本文の`item`は更新前のMapです。同じListに複数の`update`を書いた場合、後続の条件は直前の変更を含むListを見ます。順序と対象外の値を保持し、追加・削除はしません。List全体の置換とは同じ位置で併用できません。
+
+ネストした更新例は[モジュール](/reference/modules/#同じbundleに出力するinclude)を参照してください。

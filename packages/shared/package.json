@@ -14,6 +14,6 @@
     }
   },
   "dependencies": {
-    "@manifest-configuration-language/browser": "0.6.1"
+    "@manifest-configuration-language/browser": "0.7.0"
   }
 }

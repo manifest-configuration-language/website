@@ -10,6 +10,7 @@ CMP Plugin名は`mcl`です。Applicationのsourceには`plugin: {}`を設定す
 
 | 名前 | 形式 | 既定値 | 意味 |
 | --- | --- | --- | --- |
+| `cluster` | string | なし | プロジェクトのvariant名 |
 | `parameter-files` | array | 空 | 読み込むJSONオブジェクトファイル |
 | `parameters` | string | `{}` | MCLへ渡すJSONオブジェクト |
 | `allow-empty` | string | `false` | 空Manifestを許可 |
@@ -37,22 +38,35 @@ spec:
 
 この設定は`generate`と`inputs`の両方でRollback操作の評価を省きます。Rollbackだけに指定したHookは出力されません。`pre-install,pre-rollback`を併記したHookは`pre-install`に対応するPreSyncとして残ります。Argo CDがRollback時の処理を代わりに実行するわけではありません。
 
-## Application Environment
+## 複数の適用先から1つを選択する
 
-Applicationの`spec.source.plugin.env`で設定した環境変数は、Argo CDが`ARGOCD_ENV_`を付けてCMPへ渡します。プラグインは接頭辞を除いた名前をMCLのparameter名として扱い、値をStringとして評価します。例えば、`name: region`と`value: west`はMCLの`param region: String`へ渡されます。環境変数と`parameters`または`parameter-files`で同じparameterを設定するとエラーになります。
-
-ApplicationSetでは、Application templateからgeneratorの値を環境変数へ渡せます。
+[プロジェクト設定の例](/guide/project-configuration/)でwest用に生成するには、ソースを個別のentryディレクトリにして、`cluster`を文字列で指定します。
 
 ```yaml
 spec:
   source:
+    path: k8s/apps/worker
     plugin:
-      env:
-        - name: application
-          value: '{{path.basename}}'
+      name: mcl
+      parameters:
+        - name: cluster
+          string: west
+  destination:
+    namespace: sample
 ```
 
-MCLのparameter名は環境変数名と一致させてください。環境変数の値はJSON値として解釈せずStringとして渡します。環境変数はログに出力しませんが、MCLコードから参照できるため、信頼できるRepositoryだけで使ってください。
+最寄りの`mcl.toml`を基準に`apps/worker/main.mcl`と`west`の組を選びます。追加の入力はinventoryから取得します。未宣言の組、Applicationの出力先とinventoryで異なるnamespace、`parameters`や`parameter-files`での上書きはエラーです。Pluginは共有の`mcl.lock`を使い、対象アプリのためにプロジェクト全体をレンダリングしません。
+
+`spec.source.plugin.env`や任意の`ARGOCD_ENV_*`はMCLの入力になりません。プロジェクトのentryを宣言しない場合、従来の環境変数による入力は明示的な`parameters`または`parameter-files`へ移してください。
+
+CMPが受け取るtarには親の`mcl.toml`、`mcl.lock`、inventory、共有モジュール、include先、Schemaの出典、Chart valuesも含めてください。`manifest-generate-paths`を使う場合は、すべての入力が対象になることを確認します。ローカルで`.git`を含まない展開済みツリーを試す場合は、リポジトリルートからの相対パスを指定します。
+
+```sh
+cd k8s/apps/worker
+ARGOCD_APP_SOURCE_PATH=k8s/apps/worker \
+  ARGOCD_APP_PARAMETERS='[{"name":"cluster","string":"west"}]' \
+  mcl-argocd generate
+```
 
 ## 入力ファイル追跡
 

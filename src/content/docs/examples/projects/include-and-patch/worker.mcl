@@ -1,0 +1,10 @@
+param namespace: String
+
+export let config = resource "v1/ConfigMap":
+  metadata:
+    name: "worker"
+    namespace: namespace
+  data:
+    mode: "active"
+
+emit config

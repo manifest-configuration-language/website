@@ -10,7 +10,7 @@ Parameter errorでは、`ARGOCD_APP_PARAMETERS`から渡されるParameter名、
 
 外部依存の取得に失敗した場合は、MCLの`mcl.lock`が存在し、LockのToolchainとDigestが正しいことを確認してください。10分の評価上限を使う場合は、Sidecarの`ARGOCD_EXEC_TIMEOUT`を`10m`にし、Repo ServerとApplication Controllerの`server.repo.server.timeout.seconds`と`controller.repo.server.timeout.seconds`を660秒以上に設定します。
 
-Lifecycleエラーでは、同一ResourceをCreateとUpdateで異なる内容にしていないか、既存Argo CD Hook AnnotationとMCL Lifecycleが競合していないか確認してください。`bootstrap`とPreSync Hookは1つのApplicationでは順序を保証できません。Rollback LifecycleはArgo CD Hookへ変換できません。
+Lifecycleエラーでは、同一ResourceをCreateとUpdateで異なる内容にしていないか、既存Argo CD Hook AnnotationとMCL Lifecycleが競合していないか確認してください。`bootstrap`とPreSync Hookは1つのApplicationでは順序を保証できません。Rollback LifecycleはArgo CD Hookへ変換できません。その処理を省略できる場合だけ、v0.2.0以降の[`ignore-rollback-hooks`設定](/integrations/argocd/configuration/#rollback-hookの扱い)を検討してください。
 
 Argo CD v3.6.1のCMPはApplicationのDestination Namespaceを`ARGOCD_APP_NAMESPACE`で渡します。プラグインはNamespaced ResourceのIdentity判定にこの値を使い、省略されたNamespaceを出力時に補います。Argo CD Repo ServerはCluster-scoped ResourceのTracking AnnotationにDestination Namespaceを使います。
 

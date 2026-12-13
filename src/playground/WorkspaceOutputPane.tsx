@@ -69,9 +69,9 @@ export function WorkspaceOutputPane({
             aria-pressed={!showProblems && !showDiff && !showReferences && showResources}
             onPress={() => {
               onCloseReferences();
-              onShowResourcesChange(true);
               onShowProblemsChange(false);
               onShowDiffChange(false);
+              onShowResourcesChange(true);
             }}
             isDisabled={!canShowResources}
           >
@@ -104,18 +104,54 @@ export function WorkspaceOutputPane({
             </Button>
           )}
         </div>
-        <Button onPress={onCopyOutput} isDisabled={!canCopyOutput}>
-          {t("copy")}
+        <Button onPress={onCopyOutput} isDisabled={!canCopyOutput} aria-label={t("copy")}>
+          <svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <rect x="8" y="8" width="13" height="13" rx="2" />
+            <path d="M5 16H3V3h13v2" />
+          </svg>
         </Button>
-        <Button onPress={onDownloadOutput} isDisabled={!canDownloadOutput}>
-          {t("download")}
+        <Button
+          onPress={onDownloadOutput}
+          isDisabled={!canDownloadOutput}
+          aria-label={t("download")}
+        >
+          <svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
         </Button>
         <Button
           className="playground-layout-toggle"
           onPress={onToggleOrientation}
           aria-label={orientation === "vertical" ? t("arrangeSideBySide") : t("arrangeStacked")}
         >
-          {orientation === "vertical" ? t("arrangeHorizontal") : t("arrangeVertical")}
+          <svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <rect x="2.5" y="4" width="19" height="16" rx="2" />
+            <path d={orientation === "vertical" ? "M12 4v16" : "M3 12h18"} />
+          </svg>
         </Button>
       </div>
       {children}

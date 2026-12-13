@@ -9,11 +9,11 @@ import {
   SearchField,
 } from "react-aria-components";
 import { useTranslation } from "react-i18next";
-import { parseDocument } from "yaml";
 
 export type YamlResource = {
   key: string;
   label: string;
+  kind?: string;
   apiVersion?: string;
   namespace?: string;
   line: number;
@@ -191,18 +191,7 @@ type ResourceGroup = {
 function groupResources(resources: YamlResource[], clusterScopeLabel: string): ResourceGroup[] {
   const groups = new Map<string, ResourceGroup>();
   for (const resource of resources) {
-    const data = resource.current?.yaml ?? resource.previous?.yaml ?? resource.yaml;
-    let yamlKind: unknown;
-    try {
-      yamlKind = parseDocument(data, { schema: "core", stringKeys: true }).get("kind");
-    } catch {
-      yamlKind = undefined;
-    }
-    const kind = resource.label.includes("/")
-      ? resource.label.slice(0, resource.label.indexOf("/"))
-      : typeof yamlKind === "string" && yamlKind.length > 0
-        ? yamlKind
-        : resource.label;
+    const kind = resource.kind ?? resource.label;
     const namespace = resource.namespace || clusterScopeLabel;
     const key = JSON.stringify([kind, namespace]);
     const groupedResource = { ...resource, kind };

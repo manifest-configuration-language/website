@@ -1,28 +1,26 @@
-FROM node:24.22.0-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS build
+FROM node:24.22.0-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS node-base
+
+FROM node-base AS dependencies
 
 WORKDIR /src
 COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/api/package.json ./packages/api/
-RUN corepack enable pnpm \
-    && pnpm install --frozen-lockfile
+RUN corepack enable pnpm
+
+FROM dependencies AS build
+RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm run build
 
-FROM node:24.22.0-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS api-build
-
-WORKDIR /src
-COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY packages/shared/package.json ./packages/shared/
-COPY packages/api/package.json ./packages/api/
-RUN corepack enable pnpm \
-    && pnpm install --filter @mcl-website/api... --frozen-lockfile
+FROM dependencies AS api-build
+RUN pnpm install --filter @mcl-website/api... --frozen-lockfile
 COPY packages/shared ./packages/shared
 COPY packages/api ./packages/api
 RUN pnpm --filter @mcl-website/api deploy --prod /out/src/api \
     && rm -f /out/src/api/pnpm-lock.yaml /out/src/api/pnpm-workspace.yaml
 
-FROM node:24.22.0-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS api
+FROM node-base AS api
 
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
@@ -31,7 +29,7 @@ USER 65532:65532
 EXPOSE 8080
 CMD ["node", "src/api/server.js"]
 
-FROM caddy:2.11.7-alpine@sha256:24ec7b05bc532c7bb57f727030c5056e257ff7138b4b50460306819ff79362bd
+FROM caddy:2.11.7-alpine@sha256:24ec7b05bc532c7bb57f727030c5056e257ff7138b4b50460306819ff79362bd AS web
 
 LABEL org.opencontainers.image.source="https://github.com/manifest-configuration-language/website"
 LABEL org.opencontainers.image.description="MCL language documentation and playground"

@@ -1,3 +1,4 @@
+import { flushBeforeSwitch } from "./draftContent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
@@ -143,6 +144,7 @@ export default function Playground() {
   }, []);
   const {
     editorSettings,
+    acceptRestoredProject,
     saveStatus,
     conflictedDraftIds,
     clearDraftConflict,
@@ -206,21 +208,13 @@ export default function Playground() {
     (cause: unknown) => setError(sharedProjectError(cause, t("sharedProjectTooLarge"))),
     [t],
   );
-  const {
-    shareDialogOpen,
-    sharing,
-    shareURL,
-    shareError,
-    openShareDialog,
-    closeShareDialog,
-    shareProject,
-  } = usePlaygroundSharing({
-    activeDraftIdRef,
-    projectRef,
-    saveDraftSnapshot,
-    onNotice: setNotice,
-    onError: handleShareError,
-  });
+  const { review, sharing, shareURL, shareError, openShareDialog, closeShareDialog, shareProject } =
+    usePlaygroundSharing({
+      activeDraftIdRef,
+      projectRef,
+      onNotice: setNotice,
+      onError: handleShareError,
+    });
 
   const editablePaths = useMemo(
     () => [
@@ -352,8 +346,9 @@ export default function Playground() {
     setError,
   });
 
+  const switchingProject = useRef(false);
   const applyProject = useCallback(
-    (
+    async (
       project: StoredProject,
       options: { newDraft?: boolean; name?: string; skipCurrentSnapshot?: boolean } = {},
     ) => {
@@ -372,38 +367,43 @@ export default function Playground() {
         setError(projectSnapshotErrorMessage(validationError, t));
         return false;
       }
-      if (options.newDraft !== false && !options.skipCurrentSnapshot) {
-        void saveDraftSnapshot(activeDraftIdRef.current, projectRef.current).catch(
-          (cause: unknown) => {
-            if (cause instanceof DraftConflictError) return;
-            setError(cause instanceof Error ? cause.message : String(cause));
-          },
-        );
-      }
-      const replacement = replaceProjectState(project.source, project.files, nextPath);
-      if (!replacement.ok) {
-        setError(replacement.error);
+      if (switchingProject.current) return false;
+      switchingProject.current = true;
+      try {
+        if (
+          options.newDraft !== false &&
+          !options.skipCurrentSnapshot &&
+          !(await flushBeforeSwitch(activeDraftIdRef, projectRef, saveDraftSnapshot))
+        )
+          return false;
+        const replacement = replaceProjectState(project.source, project.files, nextPath);
+        if (!replacement.ok) {
+          setError(replacement.error);
+          return false;
+        }
+        mclEditorStates.current.clear();
+        textEditorStates.current.clear();
+        if (options.newDraft !== false) {
+          clearShareReferenceFromURL();
+          activateDraft(crypto.randomUUID(), options.name ?? t("importedProjectName"));
+        }
+        notifyProjectReplaced();
+        applyWorkspacePreference(project.files, nextPath, options.newDraft !== false);
+        setProjectGeneration((value) => value + 1);
+        setError("");
+        if (options.newDraft === false) acceptRestoredProject();
+        else await saveDraftSnapshot(activeDraftIdRef.current, projectRef.current);
+        return true;
+      } catch (cause) {
+        reportPersistenceError(cause);
         return false;
+      } finally {
+        switchingProject.current = false;
       }
-      mclEditorStates.current.clear();
-      textEditorStates.current.clear();
-      if (options.newDraft !== false) {
-        clearShareReferenceFromURL();
-        activateDraft(crypto.randomUUID(), options.name ?? t("importedProjectName"));
-      }
-      notifyProjectReplaced();
-      applyWorkspacePreference(project.files, nextPath, options.newDraft !== false);
-      void saveDraftSnapshot(activeDraftIdRef.current, projectRef.current).catch(
-        (cause: unknown) => {
-          if (cause instanceof DraftConflictError) return;
-          setError(cause instanceof Error ? cause.message : String(cause));
-        },
-      );
-      setProjectGeneration((value) => value + 1);
-      setError("");
-      return true;
     },
     [
+      acceptRestoredProject,
+      reportPersistenceError,
       activateDraft,
       applyWorkspacePreference,
       notifyProjectReplaced,
@@ -433,7 +433,6 @@ export default function Playground() {
     persistence: {
       activeDraftId,
       activeDraftIdRef,
-      activateDraft,
       clearDraftConflict,
       deleteDraft,
       draftsRef,
@@ -615,6 +614,8 @@ export default function Playground() {
         aria-busy={loadingProject}
       >
         <WorkspaceHeader
+          outputCollapsed={outputCollapsed}
+          onToggleOutput={toggleOutputPanel}
           name={activeDraftName}
           draftId={activeDraftId}
           drafts={drafts}
@@ -639,7 +640,7 @@ export default function Playground() {
           onDuplicateDraft={duplicateDraft}
           onDeleteDraft={() => void deleteCurrentDraft()}
           onLoadProject={loadProject}
-          onProjectLoaded={(project) => applyProject(project)}
+          onProjectLoaded={applyProject}
           onFileError={setError}
           onLoadingProjectChange={setLoadingProject}
           onExportProject={exportProject}
@@ -656,19 +657,21 @@ export default function Playground() {
           onCloseCommandPalette={() => setCommandPaletteOpen(false)}
           commandItems={commandItems}
         />
-        <PlaygroundShareDialog
-          open={shareDialogOpen}
-          sharing={sharing}
-          shareURL={shareURL}
-          shareError={shareError}
-          onClose={closeShareDialog}
-          onShare={() => {
-            const copyingExistingLink = Boolean(shareURL);
-            void shareProject().then((shared) => {
-              if (shared && copyingExistingLink) closeShareDialog();
-            });
-          }}
-        />
+        {review && (
+          <PlaygroundShareDialog
+            snapshot={review.snapshot}
+            sharing={sharing}
+            shareURL={shareURL}
+            shareError={shareError}
+            onClose={closeShareDialog}
+            onShare={(excluded) => {
+              const copyingExistingLink = Boolean(shareURL);
+              void shareProject(excluded).then((shared) => {
+                if (shared && copyingExistingLink) closeShareDialog();
+              });
+            }}
+          />
+        )}
         <DraftConflictDialog
           open={draftConflict}
           onFork={() =>
@@ -704,6 +707,7 @@ export default function Playground() {
           mobileView={mobileView}
           onMobileViewChange={(view) => {
             setMobileView(view);
+            if (view === "problems") closeSymbolReferences();
             if (view === "output") setShowProblems(false);
             if (view === "problems") {
               setShowProblems(true);
@@ -757,6 +761,7 @@ export default function Playground() {
             onShowResourcesChange: setShowResources,
             onShowProblemsChange: (show) => {
               setShowProblems(show);
+              setMobileView(show ? "problems" : "output");
               setShowResources(false);
             },
             showDiff,
@@ -815,8 +820,6 @@ export default function Playground() {
           }}
           showProblems={showProblems}
           draftsLoaded={draftsLoaded}
-          outputCollapsed={outputCollapsed}
-          onToggleOutput={toggleOutputPanel}
           saveStatus={saveStatus}
           wasmStatus={wasmStatus}
           onRetryWasm={() => void retryWasm()}

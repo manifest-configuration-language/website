@@ -8,7 +8,7 @@ sidebar:
 
 MCLの`with:`はMapを再帰的に合成します。右側で指定したフィールドが優先され、右側にないMapフィールドは保たれます。Listは要素単位ではなくList全体を置き換えます。
 
-```mcl expected-error error=selector
+```mcl verify snapshot=tutorial-production expect=0.metadata.name=catalog,0.spec.replicas=4,0.spec.template.metadata.labels.app=catalog
 let defaults =
   apiVersion: "apps/v1"
   kind: "Deployment"
@@ -17,6 +17,9 @@ let defaults =
       app: "catalog"
   spec:
     replicas: 2
+    selector:
+      matchLabels:
+        app: "catalog"
     template:
       metadata:
         labels:

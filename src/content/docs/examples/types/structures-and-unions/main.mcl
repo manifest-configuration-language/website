@@ -1,6 +1,13 @@
-type Box<T> = {value: T}
-type DeploymentWorkload = {kind: String, name: String, replicas: Int}
-type JobWorkload = {kind: String, name: String, completions: Int}
+type Box<T> =
+  value: T
+type DeploymentWorkload =
+  kind: String
+  name: String
+  replicas: Int
+type JobWorkload =
+  kind: String
+  name: String
+  completions: Int
 type Workload = DeploymentWorkload | JobWorkload
 type Container =
   name: String

@@ -76,13 +76,28 @@ export function WorkspaceEditorPane({
           aria-pressed={explorerOpen}
           onPress={onToggleExplorer}
         >
-          ▤
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          >
+            <rect x="2.5" y="4" width="19" height="16" rx="2" />
+            <path d="M9 4v16" />
+          </svg>
         </Button>
         <div className="playground-file-tabs" role="group" aria-label={t("openFiles")}>
           {openPaths.map((path) => (
             <div className="playground-file-tab" key={path}>
-              <Button aria-pressed={path === activePath} onPress={() => onSelectFile(path)}>
-                {path.split("/").at(-1)}
+              <Button
+                aria-label={path}
+                aria-pressed={path === activePath}
+                onPress={() => onSelectFile(path)}
+              >
+                <span title={path}>{path.split("/").at(-1)}</span>
               </Button>
               {path !== "main.mcl" && (
                 <Button

@@ -94,3 +94,30 @@ it("rejects an oversized encoded request before calling fetch", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+it("excludes explicit text and binary paths from both share transports", async () => {
+  const project = {
+    source: "emit 1",
+    activePath: "credentials.txt",
+    files: {
+      "credentials.txt": { encoding: "utf8", content: "not part of this share" },
+      "opaque.bin": { encoding: "binary", bytes: Uint8Array.of(1, 2, 3) },
+      "public.txt": { encoding: "utf8", content: "public" },
+    },
+  };
+  const payload = createSharedProjectPayload(project, new Set(["credentials.txt", "opaque.bin"]));
+  assert.equal(payload.activePath, "main.mcl");
+  assert.deepEqual(Object.keys(payload.files), ["public.txt"]);
+  const url = await createProjectFragmentURL(payload, new URL("https://example.org"));
+  assert.deepEqual(Object.keys((await parseProjectFragment(url.hash)).files), ["public.txt"]);
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async (_, options) => {
+      assert.deepEqual(Object.keys(JSON.parse(options.body).files), ["public.txt"]);
+      return Response.json({ id: "a".repeat(22), expiresAt: "2099-10-12T00:00:00Z" });
+    };
+    await createShortShare(payload, String);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

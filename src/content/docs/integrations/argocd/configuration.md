@@ -14,11 +14,28 @@ CMP Plugin名は`mcl`です。Applicationのsourceには`plugin: {}`を設定す
 | `parameters` | string | `{}` | MCLへ渡すJSONオブジェクト |
 | `allow-empty` | string | `false` | 空Manifestを許可 |
 | `include-verify` | string | `false` | `verify`イベントをPostSync Hookに含める |
+| `ignore-rollback-hooks` | string | `false` | v0.2.0以降。`true`ならRollbackイベントを除外 |
 | `kubernetes-version` | string | MCL既定値 | MCLの静的Kubernetes Schema検証に使うversion |
 
 Parameter Announcementの既定値はArgo CDから実行時パラメータとして渡らないため、プラグインが既定値を適用します。重複キー、未知のPlugin Parameter、無効なJSONはエラーです。
 
 `parameter-files`には、Applicationのソースディレクトリ内にある通常のファイルを相対パスで指定します。Symlinkも解決先がソースディレクトリ内なら使えます。解決後に同じパスになる指定は重複として拒否します。読み取り上限は1ファイルあたり16 MiB、合計64 MiBです。
+
+## Rollback Hookの扱い
+
+Argo CDに対応するPhaseがないため、既定ではRollback Hookを含むChartの生成に失敗します。Rollback処理を実行しなくても問題がない場合に限り、Plugin v0.2.0以降で次のように指定できます。
+
+```yaml
+spec:
+  source:
+    plugin:
+      name: mcl
+      parameters:
+        - name: ignore-rollback-hooks
+          string: 'true'
+```
+
+この設定は`generate`と`inputs`の両方でRollback操作の評価を省きます。Rollbackだけに指定したHookは出力されません。`pre-install,pre-rollback`を併記したHookは`pre-install`に対応するPreSyncとして残ります。Argo CDがRollback時の処理を代わりに実行するわけではありません。
 
 ## Application Environment
 
@@ -53,10 +70,20 @@ configs:
     reposerver.plugin.use.manifest.generate.paths: "true"
 ```
 
-各Applicationには`mcl-argocd inputs`の出力を設定します。例えば、Applicationのソースディレクトリで同じPlugin Parametersを使って実行した場合、出力例は次のとおりです。
+Applicationのソースディレクトリに移動し、生成時と同じPlugin Parametersを指定して実行します。例えばリポジトリ直下の`cluster.mcl`を`apps/worker/main.mcl`から読み込む場合は次のようになります。
+
+```sh
+cd apps/worker
+ARGOCD_APP_PARAMETERS='[{"name":"parameter-files","array":["params.json"]}]' \
+  ARGOCD_APP_SOURCE_PATH=apps/worker mcl-argocd inputs
+```
+
+`ARGOCD_APP_SOURCE_PATH`はリポジトリのルートからの相対パスです。明示した値を優先し、未指定なら親ディレクトリをたどってGit作業ツリーを検出します。Git管理情報のないコピーで親ディレクトリの入力を参照する場合は、この例のように明示してください。リポジトリ外の入力は指定できません。
+
+出力例:
 
 ```text
-main.mcl;../../cluster.mcl;../../mcl.toml;../../mcl.lock;params.json
+../../cluster.mcl;../../mcl.lock;../../mcl.toml;main.mcl;params.json
 ```
 
 この出力をApplicationのmetadataへ設定します。
@@ -64,7 +91,7 @@ main.mcl;../../cluster.mcl;../../mcl.toml;../../mcl.lock;params.json
 ```yaml
 metadata:
   annotations:
-    argocd.argoproj.io/manifest-generate-paths: main.mcl;../../cluster.mcl;../../mcl.toml;../../mcl.lock;params.json
+    argocd.argoproj.io/manifest-generate-paths: ../../cluster.mcl;../../mcl.lock;../../mcl.toml;main.mcl;params.json
 ```
 
 `mcl-argocd inputs`は`main.mcl`、Parameter file、評価で実際に読み込んだimportやChartなどのファイルを列挙します。Applicationのsource path外にある入力は`../`を含む相対パスで表示されます。新しいimportや依存を追加したときは、変更後のソースを使ってコマンドを再実行し、Application Annotationを更新してください。古いAnnotationに新しい入力が含まれないと、その入力の変更時に再調整が行われず、古いManifestが残ることがあります。

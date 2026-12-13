@@ -8,30 +8,31 @@ sidebar:
 
 ## 関数の引数
 
-関数は`()`で呼び出します。複数の設定を受け取る関数では、名前付き引数を使うと値の意味が分かりやすくなります。
+必須引数は宣言順に、デフォルト値のある引数は名前を付けて渡します。
 
-```mcl
-fn container(name: String, image: String, args: List<String> = []) -> Map<String, Any> =
+```mcl verify snapshot=guide-function-default expect=0.name=api,0.image=example/api:1
+fn container(name: String, image: String, args: List<String> = []) -> Map<String, Any>:
   name: name
   image: image
   args: args
 
-let api = container(name = "api", image = "example/api:1")
+let api = container("api", "example/api:1")
+emit api
 ```
 
-名前付き引数は任意の順序で指定できます。位置引数を使う場合は、名前付き引数より前に置きます。引数の重複、未知の引数、必須引数の省略はエラーになります。デフォルト値は引数を省略した場合に使われ、先に宣言した引数を参照できます。
+デフォルト値付きの`args`を指定するなら、`container("api", "example/api:1", args = arguments)`と書きます。必須の引数に名前を付けたり、`args`を位置で渡したりすることはできません。引数の重複、未知の引数、必須引数の省略はエラーになります。デフォルト値は引数を省略した場合に使われ、先に宣言した引数を参照できます。
 
 ## 型付き設定
 
 大きな設定は型付きレコードに分け、関数へ渡せます。Mapのフィールドには`:`を、名前付き引数には`=`を使います。
 
-```mcl
+```mcl verify snapshot=guide-function-service expect=0.metadata.name=api,0.spec.ports.0.port=8080
 type ServiceConfig =
   name: String
   namespace: String
   port: Int
 
-fn service(config: ServiceConfig) -> Map<String, Any> = node:
+fn service(config: ServiceConfig) -> Map<String, Any>:
   apiVersion: "v1"
   kind: "Service"
   metadata:
@@ -57,16 +58,23 @@ emit service(config)
 
 ## Listの展開
 
-List内の`...items`は、`items`の要素を順番どおりに展開します。展開元にはListを指定します。
+List内の`- ...items`は、`items`の要素を順番どおりに展開します。展開元にはListを指定します。
 
-```mcl
-let first = [1, 2]
-let combined = [0, ...first, ...[], 3]
+```mcl verify snapshot=guide-list-spread expect=0=0,1=1,2=2,3=3
+let first =
+  - 1
+  - 2
+let combined =
+  - 0
+  - ...first
+  - ...[]
+  - 3
+emit each combined
 ```
 
-展開は1段だけです。たとえば`...[[1], [2]]`はList要素を2つ追加し、内側のListまでは展開しません。`for`式の本体がListを返す場合も、結果はListのListです。グループ化したResourceをまとめるときは、必要なListを展開してから`emit each`へ渡します。
+展開は1段だけです。たとえばListを要素とする2件のListの展開はList要素を2つ追加し、内側のListまでは展開しません。`for`式の本体がListを返す場合も、結果はListのListです。グループ化したResourceをまとめるときは、必要なListを展開してから`emit each`へ渡します。
 
-```mcl
+```mcl verify snapshot=guide-list-names expect=0.metadata.name=api,1.metadata.name=worker
 let names =
   - "api"
   - "worker"
@@ -94,22 +102,27 @@ let deployments =
 emit each deployments
 ```
 
-通常のListを`emit`するとYAML Sequenceとして1つの文書になります。Listの各要素を別々のKubernetes Resourceとして出力するには`emit each`を使います。
+Kubernetes用の出力にListそのものを`emit`することはできません。各要素を別の文書として出力するには`emit each`を使います。Listを残す場合はMapのフィールドに入れます。
 
 ## Kubernetes Resourceの合成
 
-`with`はMapを再帰的にマージします。Kubernetes Resourceでは組み込みOpenAPI Schemaまたは登録済みCRD SchemaのList topologyに従い、map Listはキーで要素を照合し、set Listは重複しない要素を追加し、atomic ListはList全体を置き換えます。Schemaのない通常のMCL Listは置き換えます。
+`with:`はKubernetes Resourceに対してもMapを再帰合成し、Listは丸ごと置き換えます。既存のsidecarを保ちながら名前でコンテナを更新するには、`std:manifest`をimportして`manifest.merge`を明示的に使います。Schemaが定めたmap Listはキーで照合し、set Listは重複しない要素を追加し、atomic Listは全体を置き換えます。
 
-```mcl
-let updated = deployment with:
+`deployment`には既存のDeploymentを指定します。[Podで2種類の合成を比較する例](/reference/expressions/)はそのまま実行できます。
+
+```mcl fragment
+import "std:manifest" as manifest
+
+let patch =
   spec:
     template:
       spec:
         containers:
           - name: "api"
             image: "example/api:v2"
+let updated = manifest.merge(deployment, patch)
 ```
 
-Schemaでgranularと指定されたMapは省略したフィールドを維持し、atomic Mapは全体を置き換えます。Schema topologyによらず値全体を置き換えるには`replace(value)`を使います。`with`はローカルの値を合成する機能で、Kubernetes API ServerへのApplyやフィールド所有権の管理は行いません。
+Schemaでgranularと指定されたMapは省略したフィールドを維持し、atomic Mapは全体を置き換えます。`replace(value)`を置けるのは`with:`の既存フィールドの位置だけです。どちらの合成もローカルで行い、Kubernetes API ServerへのApplyやフィールド所有権の管理は行いません。
 
 より広い合成例は[チュートリアル](/tutorial/composition-and-types/)を、関数構文は[関数リファレンス](/reference/functions/)を参照してください。

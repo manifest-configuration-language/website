@@ -7,6 +7,11 @@ export const resources = {
       run: "Run",
       share: "Share",
       openExamples: "Examples",
+      createShareLink: "Create share link",
+      binaryFile: "Binary",
+      sharedFilesSummary: "{{count}} files · {{bytes}} bytes",
+      shareUploadNotice:
+        "Selected files are saved on the server. Anyone with the link can read them. Exclude private files before sharing.",
       copyShareLink: "Copy share link",
       shareLinkLabel: "Share URL",
       shareLinkFragment: "Share link created",
@@ -282,6 +287,11 @@ export const resources = {
       run: "実行",
       share: "共有",
       openExamples: "サンプル",
+      createShareLink: "共有リンクを作成",
+      binaryFile: "バイナリ",
+      sharedFilesSummary: "{{count}} ファイル・{{bytes}} バイト",
+      shareUploadNotice:
+        "選択したファイルをサーバーに保存します。リンクを知っている人は誰でも閲覧できるため、秘密情報を含むファイルは外してください。",
       copyShareLink: "共有リンクをコピー",
       shareLinkLabel: "共有URL",
       shareLinkFragment: "共有リンクを作成しました",
@@ -559,6 +569,10 @@ declare global {
       run: string;
       share: string;
       openExamples: string;
+      createShareLink: string;
+      binaryFile: string;
+      sharedFilesSummary: string;
+      shareUploadNotice: string;
       copyShareLink: string;
       shareLinkLabel: string;
       shareLinkFragment: string;

@@ -101,12 +101,16 @@ export async function parseProjectFragment(hash: string): Promise<SharedProject>
   return parseSharedProjectPayload(value);
 }
 
-export function createSharedProjectPayload(project: SharedProject): SharedProjectPayload {
+export function createSharedProjectPayload(
+  project: SharedProject,
+  excluded: ReadonlySet<string> = new Set(),
+): SharedProjectPayload {
   const snapshotError = projectSnapshotError(project);
   if (snapshotError) throw new Error(snapshotError);
   const entries = Object.entries(project.files);
   const files: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const [path, file] of entries) {
+    if (excluded.has(path)) continue;
     if (file?.encoding === "utf8" && typeof file.content === "string") {
       files[path] = { encoding: "utf8", content: file.content };
     } else if (file?.encoding === "binary" && file.bytes instanceof Uint8Array) {
@@ -117,7 +121,9 @@ export function createSharedProjectPayload(project: SharedProject): SharedProjec
     version: 1,
     source: project.source,
     files: files as SharedProjectPayload["files"],
-    ...(project.activePath === undefined ? {} : { activePath: project.activePath }),
+    ...(project.activePath === undefined
+      ? {}
+      : { activePath: excluded.has(project.activePath) ? "main.mcl" : project.activePath }),
   };
 }
 

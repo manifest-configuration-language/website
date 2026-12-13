@@ -5,7 +5,7 @@ import { yaml } from "@codemirror/lang-yaml";
 import { foldGutter, foldKeymap } from "@codemirror/language";
 import { openSearchPanel, searchKeymap } from "@codemirror/search";
 import { keymap } from "@codemirror/view";
-import { parseAllDocuments } from "yaml";
+import { parseYamlResources, mergeResourceLists } from "./yamlResources";
 import { useTranslation } from "react-i18next";
 import type { PlaygroundDiagnostic, PlaygroundReply, PlaygroundSourceMap } from "./types";
 import { QuickAccessList, type QuickAccessItem } from "./QuickAccessList";
@@ -95,21 +95,29 @@ export function PlaygroundResult({
     [displayedYaml],
   );
   const resources = useMemo(
-    () => parseYamlResources(displayedYaml ?? "", (number) => t("documentLabel", { number })),
-    [displayedYaml, t],
+    () =>
+      displayedYaml
+        ? parseYamlResources(
+            displayedYaml,
+            (number) => t("documentLabel", { number }),
+            sourceMapDocument,
+          )
+        : [],
+    [displayedYaml, sourceMapDocument, t],
   );
-  const previousResources = useMemo(
-    () => parseYamlResources(previousYaml ?? "", (number) => t("documentLabel", { number })),
-    [previousYaml, t],
-  );
-  const currentResources = useMemo(
-    () => parseYamlResources(currentYaml ?? "", (number) => t("documentLabel", { number })),
-    [currentYaml, t],
-  );
-  const diffResources = useMemo(
-    () => mergeResourceLists(previousResources, currentResources),
-    [currentResources, previousResources],
-  );
+  const diffResources = useMemo(() => {
+    if (
+      !showDiff ||
+      previousYaml === undefined ||
+      currentYaml === undefined ||
+      currentYaml === previousYaml
+    )
+      return [];
+    return mergeResourceLists(
+      parseYamlResources(previousYaml, (number) => t("documentLabel", { number })),
+      resources,
+    );
+  }, [showDiff, previousYaml, currentYaml, resources, t]);
   const selectedResource = resources.find((resource) => resource.key === selectedResourceKey);
   const selectedDiffResource = diffResources.find(
     (resource) => resource.key === selectedResourceKey,
@@ -329,22 +337,6 @@ export function PlaygroundResult({
           )}
         </section>
       )}
-      {!showReferences &&
-        showProblems &&
-        reply &&
-        !reply.ok &&
-        reply.error &&
-        diagnostics.length === 0 && (
-          <p role="alert">
-            <button
-              className="diagnostic"
-              disabled={!canNavigate(reply.error)}
-              onClick={() => onDiagnostic(reply.error!)}
-            >
-              {reply.error.code}: {reply.error.message} ({location(reply.error)})
-            </button>
-          </p>
-        )}
       {!showReferences && showProblems && diagnostics.length > 0 && (
         <ul className="playground-diagnostics">
           {diagnostics.map((diagnostic, index) => (
@@ -354,7 +346,8 @@ export function PlaygroundResult({
                 disabled={!canNavigate(diagnostic)}
                 onClick={() => onDiagnostic(diagnostic)}
               >
-                {diagnostic.severity}: {diagnostic.message} ({location(diagnostic)})
+                {diagnostic.code || diagnostic.severity}: {diagnostic.message} (
+                {location(diagnostic)})
               </button>
             </li>
           ))}
@@ -584,79 +577,4 @@ function positionOffset(document: Text, line: number, character: number): number
   const docLine = document.line(line + 1);
   if (character > docLine.length) return undefined;
   return docLine.from + character;
-}
-
-function parseYamlResources(
-  text: string,
-  fallbackDocumentLabel: (number: number) => string,
-): YamlResource[] {
-  let documents;
-  try {
-    documents = parseAllDocuments(text, {
-      schema: "core",
-      stringKeys: true,
-      uniqueKeys: true,
-    });
-  } catch {
-    return [];
-  }
-
-  const occurrences = new Map<string, number>();
-  return documents.flatMap((document, index) => {
-    if (document.errors.length > 0 || document.contents === null) return [];
-
-    const kind = document.get("kind");
-    const name = document.getIn(["metadata", "name"]);
-    const apiVersion = document.get("apiVersion");
-    const namespace = document.getIn(["metadata", "namespace"]);
-    const identity =
-      typeof kind === "string" && typeof name === "string"
-        ? JSON.stringify([apiVersion ?? "", kind, namespace ?? "", name])
-        : `document:${index}`;
-    const occurrence = occurrences.get(identity) ?? 0;
-    occurrences.set(identity, occurrence + 1);
-    const label =
-      typeof kind === "string" && kind.length > 0
-        ? typeof name === "string" && name.length > 0
-          ? `${kind}/${name}`
-          : kind
-        : fallbackDocumentLabel(index + 1);
-    const start = document.range?.[0] ?? 0;
-    const end = document.range?.[1] ?? text.length;
-    const rawYaml = text.slice(start, end);
-    const outputStartOffset = start + rawYaml.length - rawYaml.trimStart().length;
-    const outputEndOffset = Math.max(
-      outputStartOffset,
-      end - (rawYaml.length - rawYaml.trimEnd().length),
-    );
-    const line = text.slice(0, start).split("\n").length - 1;
-    const yaml = text.slice(outputStartOffset, outputEndOffset);
-
-    return [
-      {
-        key: `${identity}#${occurrence}`,
-        label,
-        apiVersion: typeof apiVersion === "string" ? apiVersion : undefined,
-        namespace: typeof namespace === "string" ? namespace : undefined,
-        line,
-        yaml: yaml ? `${yaml}\n` : "",
-        outputStartOffset,
-        outputEndOffset,
-      },
-    ];
-  });
-}
-
-function mergeResourceLists(previous: YamlResource[], current: YamlResource[]): YamlResource[] {
-  const previousByKey = new Map(previous.map((resource) => [resource.key, resource]));
-  const currentByKey = new Map(current.map((resource) => [resource.key, resource]));
-  const keys = previous.map((resource) => resource.key);
-  for (const resource of current) if (!previousByKey.has(resource.key)) keys.push(resource.key);
-
-  return keys.flatMap((key) => {
-    const before = previousByKey.get(key);
-    const after = currentByKey.get(key);
-    const resource = after ?? before;
-    return resource ? [{ ...resource, previous: before, current: after }] : [];
-  });
 }

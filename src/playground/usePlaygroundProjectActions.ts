@@ -1,3 +1,4 @@
+import { flushBeforeSwitch } from "./draftContent";
 import { useTranslation } from "react-i18next";
 import type { PlaygroundClient } from "./types";
 import type { PlaygroundProject } from "./usePlaygroundProject";
@@ -33,12 +34,11 @@ export type ExampleSpec = {
 type ApplyProject = (
   project: StoredProject,
   options?: { newDraft?: boolean; name?: string; skipCurrentSnapshot?: boolean },
-) => boolean;
+) => Promise<boolean>;
 type PersistenceActions = Pick<
   ReturnType<typeof usePlaygroundPersistence>,
   | "activeDraftId"
   | "activeDraftIdRef"
-  | "activateDraft"
   | "clearDraftConflict"
   | "deleteDraft"
   | "draftsRef"
@@ -112,7 +112,6 @@ export function usePlaygroundProjectActions({
   const {
     activeDraftId,
     activeDraftIdRef,
-    activateDraft,
     clearDraftConflict,
     deleteDraft,
     draftsRef,
@@ -137,7 +136,7 @@ export function usePlaygroundProjectActions({
         invalidFormat: t("exampleInvalidFormat", { title: example.title }),
       });
       const { ["main.mcl"]: source, ...otherFiles } = files;
-      applyProject(
+      await applyProject(
         {
           source,
           files: Object.fromEntries(
@@ -161,13 +160,16 @@ export function usePlaygroundProjectActions({
   async function openDraft(id: string) {
     if (id === activeDraftIdRef.current) return;
     try {
-      await saveDraftSnapshot(activeDraftIdRef.current, projectRef.current);
+      const previous = projectRef.current;
+      const currentId = activeDraftIdRef.current;
+      if (!(await flushBeforeSwitch(activeDraftIdRef, projectRef, saveDraftSnapshot))) return;
       const saved: unknown = await loadDraft(id);
+      if (previous !== projectRef.current || currentId !== activeDraftIdRef.current) return;
       if (!isStoredProject(saved)) throw new Error(t("projectUnavailable"));
       clearDraftConflict(id);
-      await setActiveDraft(id);
+      const activated = setActiveDraft(id);
       clearShareReferenceFromURL();
-      applyProject(saved, { newDraft: false });
+      await Promise.all([activated, applyProject(saved, { newDraft: false })]);
     } catch (cause) {
       if (cause instanceof DraftConflictError) return;
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -178,7 +180,7 @@ export function usePlaygroundProjectActions({
     try {
       const saved: unknown = await loadDraft(activeDraftId);
       if (!isStoredProject(saved)) throw new Error(t("projectUnavailable"));
-      applyProject(saved, { newDraft: false });
+      await applyProject(saved, { newDraft: false });
       clearDraftConflict(activeDraftId);
       setError("");
     } catch (cause) {
@@ -187,11 +189,11 @@ export function usePlaygroundProjectActions({
   }
 
   function createDraft() {
-    applyProject({ source: initialSource, files: {} }, { name: t("defaultProjectName") });
+    void applyProject({ source: initialSource, files: {} }, { name: t("defaultProjectName") });
   }
 
   function duplicateDraft() {
-    applyProject(projectRef.current, {
+    void applyProject(projectRef.current, {
       name: t("projectCopyName", { name: activeDraftName }),
     });
   }
@@ -212,11 +214,12 @@ export function usePlaygroundProjectActions({
         if (!isStoredProject(saved)) throw new Error(t("projectUnavailable"));
         clearDraftConflict(nextDraft.id);
         await setActiveDraft(nextDraft.id);
-        applyProject(saved, { newDraft: false });
+        await applyProject(saved, { newDraft: false });
       } else {
-        const nextId = crypto.randomUUID();
-        activateDraft(nextId, t("defaultProjectName"));
-        applyProject({ source: initialSource, files: {} }, { newDraft: false });
+        await applyProject(
+          { source: initialSource, files: {} },
+          { skipCurrentSnapshot: true, name: t("defaultProjectName") },
+        );
       }
     } catch (cause) {
       if (cause instanceof DraftConflictError) return;

@@ -8,8 +8,8 @@ let replicas =
     defaultReplicas
 
 let appLabel = "app.kubernetes.io/name"
-let commonLabels =
-  key(appLabel): serviceName
+let commonLabels: Map<String, String> =
+  [appLabel]: serviceName
   "app.kubernetes.io/environment": environment
 
 let config =
@@ -18,15 +18,16 @@ let config =
   ports:
     - 8080
     - 9090
-  metadata: {}
+  metadata:
+    labels: commonLabels
 
-let missingRegion = "local"
+let missingRegion = commonLabels?["example.org/region"] ?? "local"
 let result =
   environment: environment
   replicaCount: replicas
-  firstPort: 8080
+  firstPort: config.ports[0]
   fallbackRegion: missingRegion
   configuration: config
-  summary: "region=local"
+  summary: "region=" + missingRegion
 
 emit result

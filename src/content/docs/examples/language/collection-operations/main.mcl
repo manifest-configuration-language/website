@@ -1,21 +1,24 @@
+import "std:list" as lists
+import "std:map" as maps
+
 let defaultFeatures =
   - "metrics"
   - "tracing"
 let requestedFeatures =
   - "tracing"
   - "audit"
-let enabledFeatures = union(defaultFeatures, requestedFeatures)
+let enabledFeatures = lists.union(defaultFeatures, requestedFeatures)
 let rolloutSteps =
   - 10
   - 50
   - 100
-let safeRolloutSteps = replaceAt(rolloutSteps, 0, 5)
+let safeRolloutSteps = lists.replaceAt(rolloutSteps, 0, 5)
 let labels =
   app: "sample-api"
   tier: "backend"
-let appLabel = keyOf(labels, "app")
-let hasAudit = contains(enabledFeatures, "audit")
-let selectedFeature = exactlyOne(enabledFeatures, fn(feature) => feature == "audit")
+let appLabel = maps.keyOf(labels, "app")
+let hasAudit = "audit" in enabledFeatures
+let selectedFeature = lists.exactlyOne(enabledFeatures, fn(feature) => feature == "audit")
 let result =
   features: enabledFeatures
   rolloutSteps: safeRolloutSteps

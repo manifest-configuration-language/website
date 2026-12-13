@@ -162,6 +162,7 @@ export function ProjectTabs({
                   {node.file ? "" : item.isExpanded() ? "▾" : "▸"}
                 </span>
                 <span className="project-file-name">{node.name}</span>
+                {node.file && !node.selectable && <small>{t("binaryFile")}</small>}
               </Button>
               {node.file && node.path !== "main.mcl" && (
                 <span className="project-file-actions">

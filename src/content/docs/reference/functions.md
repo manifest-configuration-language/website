@@ -6,9 +6,9 @@ sidebar:
 
 ## 標準関数
 
-IntとDecimalには`+`、`-`、`*`、`/`、`%`を使えます。同じ数値型同士で演算し、異なる数値型は暗黙変換しません。Intは最大4096桁です。Decimalは係数が最大4096桁、指数の絶対値が最大10000で、入力表現は最大16384文字です。算術演算結果の文字列表現は最大16384桁です。引用符も明示タグもないYAMLのscalarは、値が64bitに収まるかどうかに関係なく、整数表記ならInt、小数点または指数を含む表記ならDecimalとして読み込みます。引用符付きscalarと`!!str`はStringのままです。範囲を超える数値はStringにならずエラーになります。YAML数値も同じ数値上限に従い、取り込み前の整数・Decimal表現は最大16384文字です。上限を超える数値は解析、評価、YAML取り込み時にエラーになります。Intの`/`は0方向へ切り捨て、Decimalの`/`は小数点以下16桁に丸めます。`+`はString同士の連結にも使えます。評価で生成するStringは1値あたり16 MiB、1回の評価の合計で64 MiBまでです。`join`にも同じ上限を適用し、超過はソース位置付きのエラーになります。`==`と`!=`は値を比較し、Node同士の場合はNodeの同一性を比較します。比較できる値は、Null、Bool、Int、Decimal、String、Node、および比較できる値だけから成るList/Mapです。Function、Rule、それらを含むList/Mapを比較するとエラーになります。`in`、`contains`、`union`、`mergeByKey`のキー比較にも同じ規則を適用します。`<`、`<=`、`>`、`>=`はInt、DecimalまたはStringを比較します。`and`、`or`、`not`はBoolを受け取り、`and`、`or`、`??`は短絡評価します。`in`はListの要素またはMapのStringキーの存在を調べます。括弧で演算の順序を指定できます。
+IntとDecimalには`+`、`-`、`*`、`/`、`%`を使えます。同じ数値型同士で演算し、異なる数値型は暗黙変換しません。Intは最大4096桁です。Decimalは係数が最大4096桁、指数の絶対値が最大10000で、入力表現は最大16384文字です。算術演算結果の文字列表現は最大16384桁です。引用符も明示タグもないYAMLのscalarは、値が64bitに収まるかどうかに関係なく、整数表記ならInt、小数点または指数を含む表記ならDecimalとして読み込みます。引用符付きscalarと`!!str`はStringのままです。範囲を超える数値はStringにならずエラーになります。YAML数値も同じ数値上限に従い、取り込み前の整数・Decimal表現は最大16384文字です。上限を超える数値は解析、評価、YAML取り込み時にエラーになります。Intの`/`は0方向へ切り捨て、Decimalの`/`は小数点以下16桁に丸めます。`+`はString同士の連結にも使えます。評価で生成するStringは1値あたり16 MiB、1回の評価の合計で64 MiBまでです。`join`にも同じ上限を適用し、超過はソース位置付きのエラーになります。`==`と`!=`は値を比較し、Node同士の場合はNodeの同一性を比較します。比較できる値は、Null、Bool、Int、Decimal、String、Node、および比較できる値だけから成るList/Mapです。Function、Rule、それらを含むList/Mapを比較するとエラーになります。`in`、`union`、`mergeByKey`のキー比較にも同じ規則を適用します。`<`、`<=`、`>`、`>=`はInt、DecimalまたはStringを比較します。`and`、`or`、`not`はBoolを受け取り、`and`、`or`、`??`は短絡評価します。`in`はListの要素またはMapのStringキーの存在を調べます。括弧で演算の順序を指定できます。
 
-`?.`はMapの任意フィールドを参照します。対象フィールドがない場合は`null`を返します。`??`は左辺が`null`の場合に右辺を返します。
+`config?.name`は任意フィールド、`config?[key]`は計算したキーの任意参照です。対象フィールドがない場合は`null`を返します。`??`は左辺が`null`の場合に右辺を返します。
 
 値の分岐には`if`と`else`を使います。条件はBoolでなければならず、選択した分岐だけを評価します。
 
@@ -38,31 +38,35 @@ MCLは`fn(parameter, ...) => expression`形式のラムダを値として扱い�
 ラムダ本文から戻り値型を推論できる場合、関数値を通じた呼び出しにもその型を使って静的検査します。関数の引数型が`Function<...>`の場合、未注釈ラムダの引数型と戻り値型を期待型から補い、本文も検査します。
 型注釈の`Function<T1, ..., Tn, R>`はn個の引数を取る関数を表し、最後の型引数が戻り値です。引数の一部だけを適用する部分適用はサポートしません。`fold`には直接渡すラムダ、型推論可能なラムダ値、または対応する引数型を持つ名前付き関数を渡せます。`fold`は初期値とList要素の型から2引数の関数を検査します。
 
-名前付き関数は`fn name(parameter: Type, ...) -> ReturnType = expression`で定義します。関数本体には1つの式を記述し、Mapを返す場合はインデント形式を使えます。ローカル関数は戻り値型を省略でき、実装が戻り値型を推論します。再帰関数は戻り値型を明示してください。関数呼び出しでは位置引数と名前付き引数を使えます。遅延評価を含む関数呼び出しの引数と戻り値は、評価確定後に宣言型と照合します。評価時の関数呼び出し深度は256までです。モジュールから公開する関数は`export fn`で宣言し、引数型と戻り値型を明示します。
+名前付き関数は`fn name(parameter: Type, ...) -> ReturnType:`の次の行から本体をインデントします。引数と戻り値の型は公開・非公開を問わず必須です。本体にはローカルの`let`宣言に続けて、戻り値となる式を1つ書きます。遅延評価を含む引数と戻り値も、評価確定後に宣言した型と照合します。呼び出しの深さは256までです。外部から使う関数には`export fn`を使います。
 
 ```mcl verify snapshot=reference-functions-2 expect=0.app=api-web
-fn resourceName(app: String, component: String) -> String =
+fn resourceName(app: String, component: String) -> String:
   app + "-" + component
 
-export fn labels(name: String) -> Map<String, String> =
+export fn labels(name: String) -> Map<String, String>:
   app: name
   "app.kubernetes.io/name": name
 
 emit labels(resourceName("api", "web"))
 ```
 
-```mcl expected-error error=List
+```mcl verify snapshot=reference-functions-closure expect=0=11,1=12
+import "std:list" as lists
+
 let offset = 10
 let addOffset = fn(value) => value + offset
 let values =
   - 1
   - 2
-emit map(values, addOffset)
+emit each lists.map(values, addOffset)
 ```
 
-関数呼び出しは`name(arg1, arg2)`の形式で、位置引数と名前付き引数を使えます。複数行呼び出しでは、最後の引数を含めて各引数の末尾にカンマが必要です。
+必須引数は宣言順に位置で渡し、デフォルト値付きの引数だけを`name = value`の形式で指定します。名前付き引数は位置引数の後に置きます。複数行に折り返す場合、最後の引数にもカンマを付けます。
 
 ```mcl verify snapshot=reference-functions-7 expect=0.name=api,0.replicas=3
+import "std:list" as lists
+
 let base =
   - name: "api"
     replicas: 1
@@ -70,27 +74,24 @@ let updates =
   - name: "api"
     replicas: 3
 
-let result = mergeByKey(
-  existing = base,
-  overrides = updates,
-  key = "name",
-)
+let result = lists.mergeByKey(base, updates, "name")
 
 emit each result
 ```
 
 - `len`はStringのUnicodeコードポイント数、Listの要素数、Mapのキー数を返します。
-- `contains`はListに値が含まれるか、Stringに部分文字列が含まれるかを返します。
+- Listの要素やMapのキーの有無は`item in collection`で調べます。部分文字列の検索には`import "std:string" as string`を宣言し、`string.contains(text, part)`を使います。
 - `concat`は二つのListを連結します。
 - `union`はListを連結し、重複値を最初の出現順を保って一つにまとめます。
 - `keyOf`はMapに指定キーがあることを確認し、そのキー名を返します。Mapのキー集合と文字列定数を推論できる場合は、文字列連結や先行する`let`定義を含めて評価前にキーの存在を検査します。
 - `replaceAt`はListの指定位置にある値を置き換えます。replacementの型がListの要素型と一致しない場合は、評価前にエラーにします。
-- `mergeByKey`はMapのList同士を指定キーで照合し、一致項目を再帰合成して新しい項目を追加します。要素の型とキー名を推論できる場合は、各要素のキー欠落を評価前に検出します。Listとキー値を定数として推論できる場合は、各List内のキー値の重複も評価前に検出します。Listを既に評価済みの変数で指定した場合は、合成結果と型注釈の不一致も`mergeByKey`の呼び出し前に検出します。
+- `mergeByKey`はMapのList同士を指定キーで照合し、一致項目だけを再帰合成します。上書き側にだけ存在するキーはエラーです。新しい要素は別のListに分けて`concat`で末尾に追加します。[実行例](/playground/?example=composition%2Fmerge-lists-by-key)で結果を確認できます。要素の型とキー名を推論できる場合は、各要素のキー欠落を評価前に検出します。Listとキー値を定数として推論できる場合は、各List内のキー値の重複も評価前に検出します。Listを既に評価済みの変数で指定した場合は、合成結果と型注釈の不一致も`mergeByKey`の呼び出し前に検出します。
 - `map`はListの各要素へ1引数の関数を適用し、結果をListで返します。ラムダまたは名前付き関数を指定できます。
 - `filter`はListの各要素へ1引数の関数を適用し、Boolの結果がtrueの要素を返します。ラムダまたは名前付き関数を指定できます。
 - `exactlyOne`はListからBoolを返す述語に一致する値を選び、一致数が1件でなければエラーにします。ラムダまたは名前付き関数を指定できます。
 - `fold`はListの要素を初期値と2引数の関数で順に集約します。ラムダまたは名前付き関数を指定できます。
-  `len`、`replace`、`clone`は`std:core`、List操作は`std:list`、Map操作は`std:map`からimportできます。これらの標準関数は直接呼び出せるほか、`map`などの関数引数にも指定できます。外部Bundleの値を変更するときは、`exactlyOne`などで対象を明示的に選び、`with:`で合成します。Bundle全体へ条件付きの変更を適用する関数はありません。
+
+`len`と`clone`は直接使えます。`ref`、`schema`、`replace`は言語構文です。それ以外の標準関数はモジュールを明示的にimportして使います。例えば、`import "std:list" as lists`を宣言すると、`lists.exactlyOne`でBundleから対象を選べます。
 
 標準moduleの公開名と引数名は[生成された標準関数一覧](../stdlib-functions/)を参照してください。このページでは型検査、関数の動作、Adapter固有の制約を説明します。
 
@@ -103,31 +104,29 @@ Bundleに`apiextensions.k8s.io/v1`の`CustomResourceDefinition`と対応するCu
 ```mcl verify snapshot=reference-functions-3 fixture=kustomize-local expect=0.metadata.name=example
 import "std:kustomize" as kustomize
 
-let resources = kustomize.build(
-  source = ".",
-  revision = "",
-  directory = "k8s/base",
-)
+let resources = kustomize.build(".", "", "k8s/base")
 emit resources
 ```
 
 Git sourceの例です。
 
 ```mcl fragment
+import "std:kustomize" as kustomize
+
 let resources = kustomize.build(
-  source = "git+https://github.com/example/infra.git",
-  revision = "0123456789abcdef0123456789abcdef01234567",
-  directory = "k8s/base",
+  "git+https://github.com/example/infra.git",
+  "0123456789abcdef0123456789abcdef01234567",
+  "k8s/base",
 )
 ```
 
 `std:manifest`の`load(source)`は、プロジェクト内のローカルYAMLファイルまたはロック済みHTTPS URLを読み込み、Manifestを含むBundleを返します。ArtifactのLifecycle OriginにはローカルManifestのプロジェクトルートからの相対パス、またはHTTPS URLを記録します。ローカルYAMLの構文エラーで行番号を取得できる場合は、該当行全体を診断範囲にします。ローカルYAMLから読み込んだ値は元ファイルの行範囲を保持し、後続の型検証エラーも元の範囲を診断します。Record型に存在しないYAMLフィールドは、そのキーの行を診断します。行番号を取得できない場合とHTTPS Manifestのエラーは`manifest.load`の呼び出し箇所を診断します。`mcl update <file>`はHTTPS Manifestを取得し、SHA-256を`mcl.lock`に記録して`.mcl/cache/sha256/`へ保存します。通常の評価はロックとキャッシュを照合し、ネットワークへ接続しません。HTTPSリダイレクトには対応しません。
 
-`std:lifecycle`の`attach(value, events, priority, wait, cleanup)`は、Map形式のManifestにライフサイクル情報を付けます。Bundleには適用できません。`events`には`bootstrap`、`before.create`、`after.create`、`before.update`、`after.update`、`before.delete`、`after.delete`、`before.rollback`、`after.rollback`、`verify`を指定できます。`cleanup`には`before-next-run`、`on-success`、`on-failure`を指定できます。`wait`は後段のExecutorへHook完了待機を要求するmetadataです。`mcl render`はHookを実行せず、`lifecycle.json`へ`wait`と`cleanup`を出力します。`priority`が小さいArtifactから出力します。
+`std:lifecycle`の`attach(value, options)`は、Map形式のManifestにライフサイクル情報を付けます。第2引数は`lifecycle.AttachOptions`で、`events`（空でないList）、`priority`（Int）、`wait`（Bool）、`cleanup`（List）の全フィールドが必要です。Bundleには適用できません。`events`には`bootstrap`、`before.create`、`after.create`、`before.update`、`after.update`、`before.delete`、`after.delete`、`before.rollback`、`after.rollback`、`verify`を指定できます。`cleanup`には`before-next-run`、`on-success`、`on-failure`を指定できます。`wait`は後段のExecutorへHook完了待機を要求するmetadataです。`mcl render`はHookを実行せず、`lifecycle.json`へ`wait`と`cleanup`を出力します。`priority`が小さいArtifactから出力します。
 
 `priority`は符号付き64ビット整数で、`-9223372036854775808`から`9223372036854775807`までを指定できます。範囲外の値は評価エラーです。`lifecycle.json`の`priority`は、JavaScriptなどで精度が失われないよう10進数の文字列として出力します。
 
-```mcl verify snapshot=reference-functions-4 expect=empty,lifecycle.operation=create,lifecycle.artifacts.0.wait=true,lifecycle.artifacts.0.priority=-10,lifecycle.artifacts.0.events.0=before.create,lifecycle.artifacts.0.cleanup.0=before-next-run,lifecycle.artifacts.0.cleanup.1=on-success
+```mcl verify snapshot=reference-functions-4 expect=empty,lifecycle.operation=create,lifecycle.artifacts.0.wait=true,lifecycle.artifacts.0.priority="-10",lifecycle.artifacts.0.events.0=before.create,lifecycle.artifacts.0.cleanup.0=before-next-run,lifecycle.artifacts.0.cleanup.1=on-success
 import "std:lifecycle" as lifecycle
 
 let migration =
@@ -135,20 +134,16 @@ let migration =
   kind: "Job"
   metadata:
     name: "migration"
-let events =
-  - "before.create"
-  - "before.update"
-let cleanup =
-  - "before-next-run"
-  - "on-success"
-let wait = true
-let migrationHook = lifecycle.attach(
-  value = migration,
-  events = events,
-  priority = -10,
-  wait = wait,
-  cleanup = cleanup,
-)
+let options: lifecycle.AttachOptions =
+  events:
+    - "before.create"
+    - "before.update"
+  priority: -10
+  wait: true
+  cleanup:
+    - "before-next-run"
+    - "on-success"
+let migrationHook = lifecycle.attach(migration, options)
 emit migrationHook
 ```
 
@@ -178,7 +173,6 @@ ManifestとKustomizeのYAML入力は16 MiB、300,000ノード、128階層まで�
 割当単位はRuntimeValueの個数を基準にした上限であり、プロセス全体のheap byte数を保証しません。YAML parserの構造ノード、Helm・Kustomize内部の構造体、文字列やsliceの容量、その他の一時割当は別の入力サイズ制限で抑制しますが、この予算では個別に計測しません。
 
 ```mcl verify snapshot=reference-functions-6 expect=0.count=2,0.key=APP_MODE
-import "std:list" as lists
 import "std:map" as maps
 
 let config =
@@ -189,7 +183,7 @@ let variables =
   - "worker"
 let result =
   key: maps.keyOf(config.data, "APP_MODE")
-  containsWorker: lists.contains(variables, "worker")
+  containsWorker: "worker" in variables
   count: len(variables)
 emit result
 ```

@@ -39,6 +39,21 @@ jobs:
       - name: Test share API and persistence migrations
         run: pnpm run test:api && pnpm run test:persistence
 
+      - name: Get the matching MCL CLI for lifecycle assertions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").dependencies["@manifest-configuration-language/browser"]')
+          repo=manifest-configuration-language/mcl
+          archive="mcl_${version}_linux_amd64.tar.gz"
+          digest=$(gh api "repos/$repo/releases/tags/v$version" --jq ".assets[] | select(.name == \"$archive\") | .digest")
+          gh release download "v$version" --repo "$repo" --pattern "$archive" --dir "$RUNNER_TEMP"
+          printf '%s  %s\n' "${digest#sha256:}" "$RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" mcl
+
+      - name: Verify examples and documentation against the pinned runtime
+        run: MCL_CLI="$RUNNER_TEMP/mcl" pnpm run test:content
+
       - name: Check Astro and TypeScript
         run: pnpm run check
 
@@ -52,7 +67,20 @@ jobs:
         run: pnpm run build
 
   container:
+    name: ${{ matrix.job }}
     needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: container
+            image: website
+            target: web
+            cache: mcl-website-main
+          - job: api-container
+            image: website-api
+            target: api
+            cache: mcl-website-api-main
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -62,7 +90,7 @@ jobs:
       attestations: write
       artifact-metadata: write
     env:
-      IMAGE_NAME: ghcr.io/manifest-configuration-language/website
+      IMAGE_NAME: ghcr.io/manifest-configuration-language/${{ matrix.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,11 +121,12 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          target: ${{ matrix.target }}
           push: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
-          cache-from: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=mcl-website-main' || '' }}
-          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=mcl-website-main,mode=max' || '' }}
+          cache-from: ${{ github.ref == 'refs/heads/main' && format('type=gha,scope={0}', matrix.cache) || '' }}
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,scope={0},mode=max', matrix.cache) || '' }}
 
       - name: Record published image reference
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
@@ -110,74 +139,6 @@ jobs:
             >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attest image provenance
-        if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.repository_visibility == 'public'
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ env.IMAGE_NAME }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-
-  api-container:
-    needs: source
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
-    env:
-      IMAGE_NAME: ghcr.io/manifest-configuration-language/website-api
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Generate image metadata
-        id: metadata
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-            type=ref,event=tag
-
-      - name: Log in to GitHub Container Registry
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Build and publish API image
-        id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ./Dockerfile
-          target: api
-          push: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
-          tags: ${{ steps.metadata.outputs.tags }}
-          labels: ${{ steps.metadata.outputs.labels }}
-          cache-from: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=mcl-website-api-main' || '' }}
-          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=mcl-website-api-main,mode=max' || '' }}
-
-      - name: Record published API image reference
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-        env:
-          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
-          IMAGE_TAGS: ${{ steps.metadata.outputs.tags }}
-        run: |
-          printf 'Published API image: %s@%s\nSource ref: %s\nTags:\n%s\n' \
-            "$IMAGE_NAME" "$IMAGE_DIGEST" "$GITHUB_REF" "$IMAGE_TAGS" \
-            >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Attest API image provenance
         if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.repository_visibility == 'public'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

@@ -26,7 +26,7 @@ Kubernetes向け出力ではArtifact直下のListを拒否します。各Resourc
 
 `mcl render`、`mcl check`、`mcl explain`、`mcl diff`、`mcl update`、`mcl fetch`は、`--parameter name=<JSON value>`と`--parameter-file path.json`を受け付けます。JSON文字列を渡す場合は引用符を含め、例として`--parameter cluster='"production"'`を指定します。parameter fileはトップレベルがJSON objectのファイルです。複数のparameterとparameter fileを指定できますが、同じ名前を複数回渡すとエラーになります。宣言されていないparameter名もエラーになります。渡された値は宣言した型に適合する必要があります。複数クラスタ用のアプリケーションでは、アプリ側のdeployment recordでclusterとfeature profileを対応付け、ApplicationSetはprofile名をparameterとして指定できます。
 
-```mcl
+```mcl fragment
 param cluster: String
 
 let configMap =
@@ -50,7 +50,7 @@ mcl check main.mcl --parameter cluster='"production"'
 
 `--phase`は対象Lifecycle phaseを選び、`--operation`は指定した操作用にBundleを評価します。省略時のphaseは`main`で、`--namespace default`はnamespace省略のNamespaced Resourceにも一致します。
 
-`mcl explain --api-version <version> --kind <kind> --name <name> [--namespace <namespace>] [--path <json-pointer>] <file>`は、指定した識別子に一致するArtifactを1つ選び、JSON Pointerで指定した値をYAMLとソース位置で表示します。`--namespace`を省略するとnamespaceを絞り込みません。`--path`を省略または空文字にするとResource全体を選びます。JSON Pointerでは`~0`と`~1`を解釈し、Listの添字には0始まりの整数を指定します。一致するArtifactがない場合や複数ある場合はエラーになります。
+`mcl explain --api-version <version> --kind <kind> --name <name> [--namespace <namespace>] [--path <json-pointer>] <file>`は、指定した識別子に一致するArtifactを1つ選び、JSON Pointerで指定した値をYAMLとソース位置で表示します。`--namespace`を省略するとnamespaceを絞り込みません。`--path`を省略または空文字にするとResource全体を選びます。JSON Pointerでは`~0`と`~1`を解釈し、Listの添字には0始まりの整数を指定します。一致するArtifactがない場合や複数ある場合はエラーになります。`--parameter-file`はファイル名と位置を示し、同じ行にある別の値を含むソース全文は表示しません。選んだフィールドの値自体は出力されるため、機密値の閲覧やログへの保存に注意してください。
 
 表示するソース位置には、選択したMapフィールドのキー位置と値の位置、および評価時に保持された由来位置を含めます。Source Map APIは各出力値とkeyについてMCLの合成元、Kustomize入力または変換元、Helm式またはfallback範囲を分類し、Helm式が複数回出力された場合の回数と曖昧な対応を示します。由来情報は式の全依存関係を表しません。Helmのテンプレート構造と出力YAMLの対応を一意に再構成できない場合は、曖昧な由来としてテンプレート範囲を関連付けます。
 
@@ -58,7 +58,9 @@ mcl check main.mcl --parameter cluster='"production"'
 
 `--operation <name>`を指定すると、before/afterの両方を同じ操作Contextで評価します。組み込みscope情報と各Bundle内CRDから判定したscopeでBundleを検証します。
 
-`mcl diff <before-file> <after-file>`は二つのMCLファイルを評価し、Bundle内のResource追加・削除、フィールド追加・削除・変更、Lifecycle変更を表示します。ResourceはAPI group、`kind`、namespace、nameで対応付けます。MCLがNamespacedと判定したResourceでは省略したnamespaceを`default`として扱い、Cluster-scoped Resourceではnamespaceをidentityから除外します。scopeが不明なResourceでは宣言されたnamespaceを使います。識別情報を持たないArtifactはBundle内の位置で対応付けます。Listの要素は添字で比較し、MapのフィールドはJSON Pointer形式のパスで表示します。
+`mcl diff <before-file> <after-file>`は二つのMCLファイルを評価し、Bundle内のResource追加・削除、フィールド追加・削除・変更、Lifecycle変更を表示します。ResourceはAPI group、`kind`、namespace、nameで対応付けます。MCLがNamespacedと判定したResourceでは省略したnamespaceを`default`として扱い、Cluster-scoped Resourceではnamespaceをidentityから除外します。scopeが不明なResourceでは宣言されたnamespaceを使います。`generateName`を使うHookなど、安定したリソース名を持たないArtifactは`lifecycle.withIdentity`のキーで対応付けます。同じキーの重複はエラーです。どちらの識別情報も持たない場合はBundle内の位置で対応付けます。
+
+変更前後でKubernetes SchemaのList定義が一致する場合、map Listはキー、set Listは要素の集合、atomic ListはList全体で比較します。対応する定義がない場合や照合できない場合は添字で比較します。MapのフィールドはJSON Pointer形式で表示します。
 
 ### `lint`
 
@@ -70,7 +72,7 @@ mcl check main.mcl --parameter cluster='"production"'
 
 `--check`は整形結果と元ファイルが異なる場合に非0で終了します。
 
-`mcl fmt <file>`は構文を検証し、コメントを保ったまま2スペースのインデントに整形して標準出力に書き込みます。複数行の関数呼び出しで各引数に末尾カンマがない場合は構文エラーを返します。`mcl fmt -w <file>`は入力ファイルを置き換えます。
+`mcl fmt <file>`は構文を検証し、コメントを保ったまま2スペースのインデントに整形して標準出力に書き込みます。複数行の関数呼び出しで各引数に末尾カンマがない場合は構文エラーを返します。`mcl fmt -w <file>`は入力ファイルを置き換えます。`--check`と`--write`（`-w`）は併用できません。併用するとファイルを書き換える前に終了します。
 
 ### `update`
 
@@ -78,7 +80,7 @@ mcl check main.mcl --parameter cluster='"production"'
 
 ### `lsp`
 
-`mcl lsp`は標準入出力を使ってLanguage Server Protocolを提供します。初期化、完全同期、範囲付き増分同期、ファイルのオープン・変更・クローズ、文書全体のformatting要求に対応し、構文エラー、評価エラー、未使用定義の警告を診断として送信します。未定義参照と一部の型不一致は式の範囲を診断し、import先で起きた評価エラーはimport先のURIへ送信します。`with:`合成で値が型またはSchemaに適合しない場合は、上書き値を主位置にし、上書き前の値とネストしたMapの合成元、patch Mapを関連情報として表示します。開いているローカルMCLモジュールは保存前の内容でimport評価し、文書の変更・クローズ時に他の開いている文書の診断も再計算します。未使用定義の警告は定義名の範囲と`MCLW001`コードを持ちます。補完では同じファイル内の`let`、`type`、`rule`、`fn`定義とimport aliasを候補として表示します。関数パラメーター、ラムダパラメーター、`for`式のループ変数は有効範囲内で補完候補になり、定義ジャンプも宣言位置を示します。同じファイルで定義したSchema型またはimportしたexport Schema型が注釈されたMapでは、カーソル位置のネスト階層に対応するJSON Schemaの`properties`を補完候補にし、入力済みのフィールドを候補から除きます。ローカルChartとロック済みHTTPS・OCI Chartの`values.schema.json`は`helm.render`の`options.values`内で補完に使います。HTTPS・OCI Chartでは`mcl.lock`と`.mcl/cache/sha256/`の既存データだけを使い、補完要求中にChartやSchemaを取得しません。Chart archive内の相対JSON Schema参照は同じarchiveのファイルから解決し、archive外の参照は取得しません。Manifest Map内に文字列リテラルの`apiVersion`と`kind`がある場合は、Kustomize/kyaml組み込みResourceのOpenAPI Schemaからネストしたフィールドを補完します。同じMCLソースにリテラルで記述したCRDがある場合は、そのserved versionの`openAPIV3Schema`から同じBundle内のCustom Resourceを補完します。変数参照や計算式から組み立てたCRD Schemaは補完に使いません。組み込みSchemaも同じソース内のCRD Schemaも使えない場合は、明示的なJSON Schemaによる補完を使います。定義ジャンプでは同じファイル内の`let`、`type`、`rule`、`fn`に加え、importしたexport済みの`let`、`type`、`rule`、`fn`を参照位置から宣言位置へ移動できます。関数パラメーター、ラムダパラメーター、`for`式のループ変数にも移動できます。名前変更では、ローカル束縛と同一ファイル内の`let`、`fn`、`rule`、`type`を参照箇所とともに変更できます。exportされた`let`、`fn`、`rule`、`type`はプロジェクト内の定義とimport経由の参照をまとめて変更します。Schema field Renameは型注釈が省略された別名や関数戻り値から推論できる参照も扱い、import indexで収集した複数文書を一括変更します。
+`mcl lsp`は標準入出力を使ってLanguage Server Protocolを提供します。依存ファイルの変更通知に対応するクライアントでは、読み込んだファイルの変更や、見つからなかったファイルの作成に応じて診断を更新します。初期化、完全同期、範囲付き増分同期、ファイルのオープン・変更・クローズ、文書全体のformatting要求に対応し、構文エラー、評価エラー、未使用定義の警告を診断として送信します。未定義参照と一部の型不一致は式の範囲を診断し、import先で起きた評価エラーはimport先のURIへ送信します。`with:`合成で値が型またはSchemaに適合しない場合は、上書き値を主位置にし、上書き前の値とネストしたMapの合成元、patch Mapを関連情報として表示します。開いているローカルMCLモジュールは保存前の内容でimport評価し、文書の変更・クローズ時に他の開いている文書の診断も再計算します。未使用定義の警告は定義名の範囲と`MCLW001`コードを持ちます。補完では同じファイル内の`let`、`type`、`rule`、`fn`定義とimport aliasを候補として表示します。関数パラメーター、ラムダパラメーター、`for`式のループ変数は有効範囲内で補完候補になり、定義ジャンプも宣言位置を示します。同じファイルで定義したSchema型またはimportしたexport Schema型が注釈されたMapでは、カーソル位置のネスト階層に対応するJSON Schemaの`properties`を補完候補にし、入力済みのフィールドを候補から除きます。ローカルChartとロック済みHTTPS・OCI Chartの`values.schema.json`は`helm.render`の`options.values`内で補完に使います。HTTPS・OCI Chartでは`mcl.lock`と`.mcl/cache/sha256/`の既存データだけを使い、補完要求中にChartやSchemaを取得しません。Chart archive内の相対JSON Schema参照は同じarchiveのファイルから解決し、archive外の参照は取得しません。Manifest Map内に文字列リテラルの`apiVersion`と`kind`がある場合は、Kustomize/kyaml組み込みResourceのOpenAPI Schemaからネストしたフィールドを補完します。同じMCLソースにリテラルで記述したCRDがある場合は、そのserved versionの`openAPIV3Schema`から同じBundle内のCustom Resourceを補完します。変数参照や計算式から組み立てたCRD Schemaは補完に使いません。組み込みSchemaも同じソース内のCRD Schemaも使えない場合は、明示的なJSON Schemaによる補完を使います。定義ジャンプでは同じファイル内の`let`、`type`、`rule`、`fn`に加え、importしたexport済みの`let`、`type`、`rule`、`fn`を参照位置から宣言位置へ移動できます。関数パラメーター、ラムダパラメーター、`for`式のループ変数にも移動できます。名前変更では、ローカル束縛と同一ファイル内の`let`、`fn`、`rule`、`type`を参照箇所とともに変更できます。exportされた`let`、`fn`、`rule`、`type`はプロジェクト内の定義とimport経由の参照をまとめて変更します。Schema field Renameは型注釈が省略された別名や関数戻り値から推論できる参照も扱い、import indexで収集した複数文書を一括変更します。
 
 ### `completion`
 

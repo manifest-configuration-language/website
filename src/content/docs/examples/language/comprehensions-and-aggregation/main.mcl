@@ -1,3 +1,5 @@
+import "std:list" as lists
+
 let names =
   - "api"
   - "worker"
@@ -12,8 +14,8 @@ let ports =
   - 8080
   - 9090
   - 9443
-let publicPorts = filter(ports, fn(port) => port >= 9000)
-let totalPublicPorts = fold(publicPorts, 0, fn(total, port) => total + port)
+let publicPorts = lists.filter(ports, fn(port) => port >= 9000)
+let totalPublicPorts = lists.fold(publicPorts, 0, fn(total, port) => total + port)
 
 let result =
   containers: containers

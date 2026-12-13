@@ -6,17 +6,24 @@ MCL CLI、VS Code拡張、Argo CD Pluginを組み合わせて、ローカル開�
 
 ## VS Code
 
-[MCL for Visual Studio Code](https://github.com/manifest-configuration-language/vscode)は`.mcl`ファイルのSyntax HighlightingとLanguage Server機能を提供します。診断、補完、定義への移動、Rename、ドキュメント整形を利用するには、[MCL CLI](https://github.com/manifest-configuration-language/mcl/releases/latest)をインストールし、`mcl`コマンドをPATHから実行できるようにしてください。
+[Visual Studio Marketplace から MCL をインストール](https://marketplace.visualstudio.com/items?itemName=walnuts1018.mcl-vscode)すると、`.mcl` ファイルで構文の色分けとスニペットを使えます。Marketplace を利用しない場合は、[拡張のリリース](https://github.com/manifest-configuration-language/vscode/releases/latest)から拡張子が `.vsix` のファイルをダウンロードし、VS Code の拡張機能ビューで **… → Install from VSIX...** を選びます。
 
-Language Serverは既定で`mcl lsp`として起動します。設定を変更するには、VS CodeのSettingsで`MCL`を検索し、次の項目を指定してください。
+### 診断・補完・整形を使う
 
-- `mcl.server.path`はPATH上の実行ファイル名または絶対パスを指定します。Windowsでは`mcl.exe`を指定してください。
-- `mcl.server.args`はLanguage Server起動時に実行ファイルへ渡す引数を指定します。既定値は`["lsp"]`です。
-- `mcl.trace.server`はLanguage Server Protocolの通信ログを設定します。`messages`または`verbose`を選ぶとログを記録します。既定値は`off`です。
+[CLI をインストール](/getting-started/installation/)し、VS Code を起動する環境で `mcl version` を実行できることを確認します。`.mcl` ファイルを開くと、拡張が既定で `mcl lsp` を起動します。定義への移動と名前の変更も利用できます。
 
-相対パスはWorkspace Folderが1つの場合にそのFolderを基準に解決され、Folderが0個または複数の場合はExtension Hostの作業ディレクトリを基準に解決されます。`${workspaceFolder}`はFolderが1つの場合だけ使えます。Language Serverは1つ起動し、複数のWorkspace Folderを処理します。
+CLI が見つからない場合は、設定で `@ext:walnuts1018.mcl-vscode` を検索し、`mcl.server.path` に実行ファイルの絶対パスを指定します。Windows では `mcl.exe` を指定します。起動引数を変更する場合だけ `mcl.server.args` を設定します。既定値は `["lsp"]` です。どちらの設定を変更してもサーバーは自動で再起動します。
 
-Language Serverの再起動にはコマンド`MCL: Restart Language Server`を実行します。出力ログを表示するには`MCL: Show Language Server Output`を実行し、`MCL Language Server`チャンネルを確認してください。
+- フォルダーが1つなら、`./bin/mcl` などの相対パスはそのフォルダーが基準です。`${workspaceFolder}/bin/mcl` も使えます。
+- フォルダーがない場合と複数ある場合は、相対パスの基準が拡張ホストの作業ディレクトリになり、`${workspaceFolder}` は使えません。絶対パスか PATH 上の実行ファイル名を指定してください。複数のフォルダーも1つのサーバーが処理します。
+
+### ログを確認する
+
+コマンドパレットの **MCL: Show Language Server Output** で起動ログを確認できます。サーバーを手動で再起動するには **MCL: Restart Language Server** を実行します。
+
+通信を調べる場合は、出力パネルで **MCL Language Server** チャンネルのログレベルを **Trace** に変更してください。`mcl.trace.server` は有効・無効ではなくログの詳細度を指定します。`messages`（既定）は通信の概要、`verbose` は文書本文を含み得る通信内容まで記録します。共有する前に内容を確認してください。
+
+調査後はログレベルを元の **Info** などに戻すと、通信の記録が止まります。ログレベルと詳細度の変更にサーバーの再起動は不要です。
 
 ## Argo CD
 

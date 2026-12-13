@@ -20,7 +20,7 @@ type Props = {
   fileCount: number;
   projectSize: number;
   onLoad: (files: File[]) => Promise<LoadedProject>;
-  onLoaded: (project: LoadedProject) => void;
+  onLoaded: (project: LoadedProject) => Promise<boolean>;
   onError: (message: string) => void;
   onLoading: (loading: boolean) => void;
   onExport: () => Promise<void>;
@@ -57,7 +57,7 @@ export function ProjectFileInput({
           )
         : selected;
       const project = await onLoad(files);
-      if (currentSelection === selection.current) onLoaded(project);
+      if (currentSelection === selection.current) await onLoaded(project);
     } catch (cause) {
       if (currentSelection === selection.current)
         onError(cause instanceof Error ? cause.message : String(cause));

@@ -29,7 +29,10 @@ type Options = {
   activateDraft: (id: string, name: string) => void;
   updateDraftMetadata: (id: string, name?: string) => void;
   markDraftsLoaded: () => void;
-  applyProject: (project: StoredProject, options?: { newDraft?: boolean }) => boolean;
+  applyProject: (
+    project: StoredProject,
+    options?: { newDraft?: boolean; name?: string; skipCurrentSnapshot?: boolean },
+  ) => Promise<boolean>;
   applyWorkspacePreference: (
     files: Record<string, ProjectFile>,
     activePath: string,
@@ -128,8 +131,14 @@ export function usePlaygroundBootstrap({
       if (cancelled) return;
       if (!draftsRef.current.some((draft) => draft.id === activeId))
         activateDraft(activeId, latest.current.t("defaultProjectName"));
-      if (restored) latest.current.applyProject(restored, { newDraft: false });
-      else applyWorkspacePreference(project.current.files, project.current.activePath, false);
+      if (restored) await latest.current.applyProject(restored, { newDraft: false });
+      else {
+        applyWorkspacePreference(project.current.files, project.current.activePath, false);
+        await saveDraftSnapshot(activeId, project.current).catch((cause) =>
+          latest.current.setError(String(cause)),
+        );
+      }
+      if (cancelled) return;
       startupReady.current = true;
       if (editor.current) editor.current.contentDOM.contentEditable = "true";
       markDraftsLoaded();
@@ -202,15 +211,15 @@ export function usePlaygroundBootstrap({
           const projectChanged =
             project.current.revision !== baseRevision || activeDraftIdRef.current !== baseDraftId;
           if (!projectChanged) {
-            const targetDraftId = importedDraftId ?? crypto.randomUUID();
-            activateDraft(targetDraftId, importedName);
-            if (importedDraftId && !draftsRef.current.some((draft) => draft.id === targetDraftId))
-              updateDraftMetadata(targetDraftId, importedName);
-            if (!latest.current.applyProject(imported, { newDraft: false })) return;
-            if (shortShareId) {
-              await saveDraftSnapshot(targetDraftId, project.current);
-              saveShortShareDraftID(shortShareId, targetDraftId);
-            }
+            if (importedDraftId) {
+              const activated = setActiveDraft(importedDraftId);
+              await Promise.all([
+                activated,
+                latest.current.applyProject(imported, { newDraft: false }),
+              ]);
+            } else if (!(await latest.current.applyProject(imported, { name: importedName })))
+              return;
+            if (shortShareId) saveShortShareDraftID(shortShareId, activeDraftIdRef.current);
           } else if (importedDraftId) {
             if (importedDraftId === activeDraftIdRef.current) return;
             if (!draftsRef.current.some((draft) => draft.id === importedDraftId))

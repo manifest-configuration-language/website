@@ -17,6 +17,8 @@ WebsiteのビルドではMCLのGoソースを取得せず、Goコンパイラも
 
 Playgroundとドキュメントのサンプルは`src/content/docs/examples/`で管理します。`main.mcl`がある各ディレクトリをPlaygroundから開けます。
 
+サンプルや検証対象のコードブロックを変更したら、Browser SDKと同じバージョンのCLIを用意し、`MCL_CLI=/path/to/mcl pnpm run test:content`を実行します。全プロジェクトとMarkdownの`mcl verify`をWASMでレンダリングし、Lifecycleの副生成物だけはCLIで確認します。
+
 Playgroundは`Uint8Array.prototype.toBase64()`と`Uint8Array.fromBase64()`を実装するBaseline 2025対応ブラウザーを対象とします。
 
 ## Docker
@@ -26,7 +28,9 @@ docker build -t mcl-website:latest .
 docker run --rm -p 8080:8080 mcl-website:latest
 ```
 
-`http://localhost:8080/`でサイトを開きます。Caddyは静的ファイルを非rootで配信し、Playgroundは初回操作時にBrowser SDKのWorkerとWASMを読み込みます。WASMのBrotli sidecarが存在する場合、Caddyは対応するクライアントに事前圧縮ファイルを返します。それ以外はzstd、gzip、非圧縮で応答します。
+`http://localhost:8080/`でサイトを開きます。Caddyは静的ファイルを非rootで配信し、サンプルや検証対象のコードブロックを変更したら、Browser SDKと同じバージョンのCLIを用意し、`MCL_CLI=/path/to/mcl pnpm run test:content`を実行します。全プロジェクトとMarkdownの`mcl verify`をWASMでレンダリングし、Lifecycleの副生成物だけはCLIで確認します。
+
+Playgroundはページ読み込み時にBrowser SDKのWorkerとWASMを読み込みます。WASMのBrotli sidecarが存在する場合、Caddyは対応するクライアントに事前圧縮ファイルを返します。それ以外はzstd、gzip、非圧縮で応答します。
 
 ## コンテナイメージ
 

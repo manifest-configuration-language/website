@@ -65,14 +65,28 @@ export async function readProject(files) {
     );
   const otherFiles = entries.filter(({ file }) => file !== main.file);
 
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  const mainBytes = await main.file.arrayBuffer();
+  let source;
+  try {
+    source = decoder.decode(mainBytes);
+  } catch {
+    throw new Error("main.mcl: invalid UTF-8");
+  }
   const project = Object.create(null);
   for (const { file, path } of otherFiles) {
     const extension = path.split(".").pop()?.toLowerCase() ?? "";
-    project[path] = textExtensions.has(extension)
-      ? { encoding: "utf8", content: await file.text() }
-      : { encoding: "binary", bytes: new Uint8Array(await file.arrayBuffer()) };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (textExtensions.has(extension)) {
+      try {
+        project[path] = { encoding: "utf8", content: decoder.decode(bytes) };
+        continue;
+      } catch {
+        // Keep non-UTF-8 files byte-for-byte, even when the extension suggests text.
+      }
+    }
+    project[path] = { encoding: "binary", bytes };
   }
-  const source = await main.file.text();
 
   const snapshotError = projectSnapshotError({ source, files: project });
   if (snapshotError) throw new Error(snapshotError);

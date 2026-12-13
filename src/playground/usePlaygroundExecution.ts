@@ -1,3 +1,4 @@
+import { executionDiagnostics } from "./diagnostics";
 import { useCallback, useReducer, useRef, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { EditorView } from "@codemirror/view";
@@ -100,12 +101,7 @@ export function usePlaygroundExecution({
 
   const handleLintResult = useCallback(
     (result: PlaygroundReply) => {
-      const currentDiagnostics = result.ok
-        ? (result.diagnostics ?? [])
-        : result.error
-          ? [result.error]
-          : [];
-      setDiagnostics(currentDiagnostics);
+      setDiagnostics(executionDiagnostics(result));
     },
     [setDiagnostics],
   );
@@ -164,7 +160,7 @@ export function usePlaygroundExecution({
       try {
         const result = await request;
         if (currentRevision !== revision.current) return;
-        setDiagnostics(result.diagnostics ?? (result.error ? [result.error] : []));
+        setDiagnostics(executionDiagnostics(result));
         if (result.ok) {
           renderedContentRevision.current = projectContentRevision.current;
           setShowProblems(false);

@@ -8,7 +8,7 @@ CMPは信頼されたRepositoryコードとして評価されます。Sidecarは
 
 Plugin ParameterのパスをShellへ渡しません。`main.mcl`とJSONファイルはSymlink解決後もソースディレクトリ内にあることを確認します。パラメータ、Secrets、環境変数の内容はログへ出力しません。Argo CDの`spec.source.plugin.env`はMCL parameterとして参照できるため、Secretを渡す場合は信頼できるRepositoryだけに限定し、生成ManifestにSecret値を含めないでください。
 
-MCL評価には10分のContext deadlineを設定し、ロック済み外部依存だけを取得します。Manifest生成のために依存Lockを更新しません。評価失敗、Lifecycle競合、空出力の既定状態ではManifestを返さないため、失敗した生成結果によるPruneを防ぎます。意図的な空出力は`allow-empty: 'true'`で明示します。
+MCL評価の制限時間は`ARGOCD_EXEC_TIMEOUT`から最大5秒（設定値の10%と5秒の小さい方）を引いた時間です。`10m`なら9分55秒、未設定や無効な値ならプラグイン内部の既定値は10分です。ロック済み外部依存だけを取得します。Manifest生成のために依存Lockを更新しません。評価失敗、Lifecycle競合、空出力の既定状態ではManifestを返さないため、失敗した生成結果によるPruneを防ぎます。意図的な空出力は`allow-empty: 'true'`で明示します。
 
 依存取得先のプライベートIPは既定で拒否されます。信頼できるRepositoryからプライベート依存を取得する場合は、CMP Sidecarの`MCL_DANGEROUS_ALLOWED_PRIVATE_DESTINATIONS`へ宛先を含む最小のRFC 1918 CIDRとPortを`CIDR:port`形式で設定し、社内CAが必要な場合は`MCL_EXTERNAL_CA_FILE`にPEM証明書ファイルを指定します。許可先とCAファイルはApplicationから変更できない運用者管理の設定にしてください。設定の詳細は[MCLの依存取得ネットワーク制限](https://mcl.walnuts.dev/guide/dependencies/#ネットワーク制限)を参照してください。
 

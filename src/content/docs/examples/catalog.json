@@ -275,8 +275,8 @@
       "en": "Union narrowing"
     },
     "description": {
-      "ja": "条件分岐でUnion型の値を判定し、安全に参照します。",
-      "en": "Narrow union values in conditionals before accessing them."
+      "ja": "matchでUnion型の全ケースを処理し、枝ごとのフィールドを参照します。",
+      "en": "Use an exhaustive match to access fields specific to each union case."
     },
     "tags": ["union", "type", "narrowing"],
     "difficulty": {

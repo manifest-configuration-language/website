@@ -28,13 +28,13 @@ emit service
 
 式には名前とフィールドの参照、List添字、関数呼び出し、ラムダ、条件式、`if`式、List内包表記、演算子、`with:`による合成、`without:`によるフィールド削除があります。Stringは二重引用符または三重二重引用符で囲みます。
 
-MCLにはYAMLの暗黙型変換、シングルクォート、空でないインラインMap/List、YAMLのanchor・alias・tag構文はありません。YAML入力を取り込む場合は`std:manifest` Adapterを使います。
+MCLにはYAMLの暗黙型変換、シングルクォート、YAMLのanchor・alias・tag構文はありません。YAML入力を取り込む場合は`std:manifest` Adapterを使います。
 
 ## 宣言と評価
 
 `let`定義は不変で、定義後の名前を参照できます。循環する値定義は評価前にエラーになります。関数は`fn`またはラムダで定義します。`type`は型名、`rule`は検証条件を定義します。`emit`で出力する値を指定し、複数の値は宣言順のYAML文書になります。Listを`emit`するとList全体が単一のYAML Sequence文書になります。`emit each`はListの要素を個別の出力として扱います。Kubernetes向けの`mcl check`と`mcl render`は通常のList Artifactを拒否し、各Resourceを`emit each`で出力するよう要求します。
 
-`with:`はMapを再帰合成し、右側を優先します。Listは右側全体で置き換えられます。`without:`は指定したMapフィールドを削除します。いずれも元の値を変更しません。
+`with:`はMapを再帰合成し、右側を優先します。Listは右側全体で置き換えられます。Kubernetes Schemaによる合成は`std:manifest`から`manifest.merge(base, patch)`を明示的に呼び出します。`without:`は指定したMapフィールドを削除します。いずれも元の値を変更しません。
 
 ## 型検査と検証
 

@@ -8,17 +8,50 @@ sidebar:
 
 `with:`は右側を優先する明示的な合成です。両側がMapの場合はキーごとに再帰合成し、左側にないキーは追加します。Listは連結せず、右側のList全体で置き換えます。同じ型のScalarは右側で置き換えます。右側が`null`の場合は`null`に置き換え、異なる型の値を合成しようとするとエラーになります。
 
+KubernetesのSchemaによる合成だけは`manifest.merge(base, patch)`で指定します。次の例では、`with:`はList全体を置き換えるためコンテナが1つになります。`manifest.merge`はPodのSchemaで定義されたキー`name`で照合するため、`sidecar`も残ります。
+
+```mcl verify snapshot=reference-manifest-merge expect=0.replacement=1,0.merged=2,0.companion=sidecar
+import "std:manifest" as manifest
+
+let pod =
+  apiVersion: "v1"
+  kind: "Pod"
+  metadata:
+    name: "api"
+  spec:
+    containers:
+      - name: "api"
+        image: "example.test/api:v1"
+      - name: "sidecar"
+        image: "example.test/sidecar:v1"
+let patch =
+  spec:
+    containers:
+      - name: "api"
+        image: "example.test/api:v2"
+let replaced = pod with:
+  spec: patch.spec
+let merged = manifest.merge(pod, patch)
+let summary =
+  replacement: len(replaced.spec.containers)
+  merged: len(merged.spec.containers)
+  companion: merged.spec.containers[1].name
+emit summary
+```
+
 同じMapキーを複数回の`with:`で上書きした後にSchemaの追加プロパティ検証が失敗すると、LSP診断は最後に上書きしたキーを主位置にし、前のキー位置を関連情報に表示します。
 
-既存フィールドを異なる型の値で置き換える場合は`replace(value)`を使います。`replace`は`with:`の既存フィールドにだけ指定でき、新しいフィールドには使えません。型注釈がある場合、置換後の値も注釈に適合する必要があります。
+既存フィールドを異なる型の値で置き換える場合は`replace(value)`を使います。`replace`は`with:`で上書きする既存フィールドの値として直接指定します。新しいフィールド、Listの要素、関数の引数、単独の式には使えません。型注釈がある場合、置換後の値も注釈に適合する必要があります。
 
-```mcl expected-error error=cannot
+```mcl verify snapshot=reference-replace-field expect=0.config=disabled
 let original =
   config:
     enabled: true
 
 let modified = original with:
   config: replace("disabled")
+
+emit modified
 ```
 
 ```mcl verify snapshot=reference-expressions-1 expect=0.name=api
@@ -41,7 +74,7 @@ emit container
 
 この例では、`securityContext.allowPrivilegeEscalation`と`capabilities.drop`を保持しながら、`name`と`capabilities.add`を追加します。合成によって元の`defaults`は変更されません。
 
-Mapフィールドの削除には`without:`とフィールドパスを使います。対象のMapフィールドが存在しない場合はエラーになり、元の値は変更しません。
+Mapフィールドの削除には`without:`とフィールドパスを使います。`.a.b`は2段のパス、`.["a.b"]`はドットを含む1つのキーです。対象のMapフィールドが存在しない場合はエラーになり、元の値は変更しません。
 
 ```mcl verify snapshot=reference-expressions-4 expect=0.name=api,0.securityContext.allowPrivilegeEscalation=false
 let container =

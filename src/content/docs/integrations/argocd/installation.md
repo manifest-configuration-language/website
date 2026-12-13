@@ -6,7 +6,9 @@ title: "インストール"
 
 Argo CD v3.6.1のrepo-serverへCMP Sidecarを追加します。イメージはリリースタグまたは検証済みのマルチアーキテクチャDigestで固定してください。リリースイメージはGHCRで公開し、署名、SBOM、Provenanceを添付します。
 
-Helm Chartを使う場合は`repoServer.extraContainers`へSidecarを追加し、共有ソケットと独立した一時領域をマウントしてください。SidecarのUIDは999で実行します（例は[PluginリポジトリのREADME](https://github.com/manifest-configuration-language/argocd-plugin#readme)でも確認できます）。
+以下のインストール例は、`ignore-rollback-hooks`を利用できるPlugin v0.2.0です。現行の`std:lifecycle`の明示importや`lifecycle.AttachOptions`を使うには、その構文に対応する[MCL SDKを組み込んだPlugin](/integrations/argocd/mcl-versions/)を指定してください。
+
+Helm Chartを使う場合は`repoServer.extraContainers`へSidecarを追加し、共有ソケットと独立した一時領域をマウントしてください。SidecarのUIDは999で実行します。
 
 ```yaml
 repoServer:
@@ -16,8 +18,9 @@ repoServer:
         sizeLimit: 4Gi
   extraContainers:
     - name: mcl
-      image: ghcr.io/manifest-configuration-language/argocd-plugin:v0.1.4
+      image: ghcr.io/manifest-configuration-language/argocd-plugin:v0.2.0
       imagePullPolicy: IfNotPresent
+      command: ["/var/run/argocd/argocd-cmp-server"]
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
@@ -46,7 +49,7 @@ configs:
     controller.repo.server.timeout.seconds: "660"
 ```
 
-Helmを使わない場合は、既存overlayの`kustomization.yaml`に次のPatchを追加し、[Kustomize Patch](https://github.com/manifest-configuration-language/argocd-plugin/blob/main/examples/install/kustomize/argocd-repo-server-patch.yaml)を参照してください。
+[Kustomizeのサンプル](https://github.com/manifest-configuration-language/argocd-plugin/tree/main/examples/install/kustomize)はArgo CDのリモートBaseを参照するため、ビルド環境にGitが必要です。既にArgo CDを管理している場合は、既存overlayの`kustomization.yaml`に次のPatchを追加し、[Kustomize Patch](https://github.com/manifest-configuration-language/argocd-plugin/blob/main/examples/install/kustomize/argocd-repo-server-patch.yaml)を参照してください。
 
 ```yaml
 patches:

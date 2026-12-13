@@ -291,23 +291,20 @@ export async function createShareStorage() {
     };
   }
 
-  async function deleteExpiredShares(batchSize = 100) {
-    const rows = await database`
+  const deleteExpiredShares = createShareCollector(
+    (after, limit) => database`
       SELECT id, object_key FROM playground_snippets
-      WHERE (status = 'ready' AND expires_at <= now())
+      WHERE id > ${after} AND (
+        (status = 'ready' AND expires_at <= now())
         OR (status = 'pending' AND created_at <= now() - interval '15 minutes')
-      ORDER BY created_at LIMIT ${batchSize}
-    `;
-    for (const row of rows) {
-      try {
-        await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: row.object_key }));
-        await database`DELETE FROM playground_snippets WHERE id = ${row.id}`;
-      } catch {
-        process.stderr.write("Unable to remove an expired Playground share.\n");
-      }
-    }
-    return rows.length;
-  }
+      )
+      ORDER BY id LIMIT ${limit}
+    `,
+    async (row) => {
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: row.object_key }));
+      await database`DELETE FROM playground_snippets WHERE id = ${row.id}`;
+    },
+  );
 
   return {
     allowRequest,
@@ -319,5 +316,37 @@ export async function createShareStorage() {
       s3.destroy();
       await Promise.all([database.end({ timeout: 5 }), redis.quit()]);
     },
+  };
+}
+
+// Scan by primary key, not timestamp: failed objects must not monopolize the next batch.
+export function createShareCollector(selectBatch, remove, budgetMs = 30_000) {
+  let cursor = "";
+  let running;
+  async function collect(limit) {
+    const deadline = Date.now() + budgetMs;
+    const rows = await selectBatch(cursor, limit);
+    let deleted = 0;
+    let failed = 0;
+    for (const row of rows) {
+      if (deleted + failed > 0 && Date.now() >= deadline) break;
+      try {
+        await remove(row);
+        deleted++;
+      } catch {
+        failed++;
+      }
+      cursor = row.id;
+    }
+    if (rows.length < limit && deleted + failed === rows.length) cursor = "";
+    if (failed)
+      process.stderr.write("Unable to remove expired Playground shares: " + failed + "\n");
+    return { selected: rows.length, deleted, failed };
+  }
+  return (limit = 100) => {
+    running ??= collect(limit).finally(() => {
+      running = undefined;
+    });
+    return running;
   };
 }

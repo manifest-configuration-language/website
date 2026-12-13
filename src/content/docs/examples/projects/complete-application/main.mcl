@@ -54,4 +54,4 @@ let service = node:
 emit config
 emit deployment
 emit service
-validate each descendants(output, types.Container) using security.hardened
+validate descendants by type types.Container using security.hardened

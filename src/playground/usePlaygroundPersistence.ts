@@ -1,3 +1,4 @@
+import { DraftConflictError, persistDraft, sameContent, watchDraftContent } from "./draftContent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorSettings } from "./MclEditor";
 import { isValidProjectSnapshot } from "./projectValidation.js";
@@ -25,16 +26,8 @@ type SubscribeToProject = (listener: () => void) => () => void;
 export type DraftSaveStatus = "saving" | "saved" | "error" | "conflict";
 export type DraftMetadata = { id: string; name: string; updatedAt: number };
 
-export class DraftConflictError extends Error {
-  constructor(
-    readonly draftId: string,
-    readonly expectedRevision: number,
-    readonly actualRevision: number | undefined,
-  ) {
-    super("The draft changed in another tab.");
-    this.name = "DraftConflictError";
-  }
-}
+export { DraftConflictError };
+
 function isDraftMetadataList(value: unknown): value is DraftMetadata[] {
   return (
     Array.isArray(value) &&
@@ -94,6 +87,15 @@ export function usePlaygroundPersistence(
   const draftsRef = useRef<DraftMetadata[]>([]);
   const writeQueue = useRef(Promise.resolve());
   const saveSequence = useRef(0);
+  const saved = useRef<{ id: string; snapshot: StoredProject } | undefined>(undefined);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const acceptRestoredProject = useCallback(() => {
+    clearTimeout(pendingTimer.current);
+    ++saveSequence.current;
+    saved.current = { id: activeDraftIdRef.current, snapshot: projectRef.current };
+    setSaveStatus("saved");
+  }, [projectRef]);
   const expectedRevisions = useRef(new Map<string, number>());
   const conflictedDraftIdsRef = useRef(new Set<string>());
   const channel = useRef<BroadcastChannel | undefined>(undefined);
@@ -109,6 +111,7 @@ export function usePlaygroundPersistence(
     conflictedDraftIdsRef.current.add(id);
     setConflictedDraftIds([...conflictedDraftIdsRef.current]);
     if (id === activeDraftIdRef.current) {
+      clearTimeout(pendingTimer.current);
       ++saveSequence.current;
       setSaveStatus("conflict");
     }
@@ -214,42 +217,24 @@ export function usePlaygroundPersistence(
   const saveDraftSnapshot = useCallback(
     async (id: string, value: StoredProject) => {
       if (!id) return;
-      const sequence = ++saveSequence.current;
-      setSaveStatus("saving");
-      const [draft] = updateDraftMetadata(id, undefined, false);
-      if (!draft) return;
+      const active = id === activeDraftIdRef.current;
+      const sequence = active ? ++saveSequence.current : -1;
+      if (active) clearTimeout(pendingTimer.current);
+      if (active && !sameContent(saved.current?.snapshot, value)) setSaveStatus("saving");
       try {
         await enqueueWrite(async () => {
-          let nextRevision = 0;
-          await playgroundDatabase.transaction(
-            "rw",
-            playgroundDatabase.drafts,
-            playgroundDatabase.projects,
-            async () => {
-              const current = await playgroundDatabase.drafts.get(id);
-              const expectedRevision = expectedRevisions.current.get(id) ?? 0;
-              const actualRevision = current?.revision ?? 0;
-              if (
-                actualRevision !== expectedRevision ||
-                (!current && expectedRevisions.current.has(id))
-              )
-                throw new DraftConflictError(id, expectedRevision, current?.revision);
-              nextRevision = expectedRevision + 1;
-              await playgroundDatabase.drafts.put({
-                id,
-                name: current?.name ?? draft.name,
-                updatedAt: draft.updatedAt,
-                revision: nextRevision,
-              });
-              await playgroundDatabase.projects.put({ id, project: value });
-            },
+          if (saved.current?.id === id && sameContent(saved.current.snapshot, value)) return;
+          const draft = draftsRef.current.find((item) => item.id === id);
+          await persistDraft(
+            playgroundDatabase,
+            expectedRevisions.current,
+            channel.current,
+            id,
+            draft?.name ?? "Untitled",
+            value,
           );
-          expectedRevisions.current.set(id, nextRevision);
-          channel.current?.postMessage({
-            type: "draft-saved",
-            draftId: id,
-            revision: nextRevision,
-          });
+          if (activeDraftIdRef.current === id) saved.current = { id, snapshot: value };
+          updateDraftMetadata(id, undefined, false);
         });
         if (sequence === saveSequence.current) setSaveStatus("saved");
       } catch (cause) {
@@ -263,22 +248,18 @@ export function usePlaygroundPersistence(
 
   useEffect(() => {
     if (!draftsLoaded || !activeDraftId || conflictedDraftIds.includes(activeDraftId)) return;
-    ++saveSequence.current;
-    setSaveStatus("saving");
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const save = () => {
-      if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(() => {
-        void saveDraftSnapshot(activeDraftId, projectRef.current).catch((cause: unknown) =>
-          onError(cause),
-        );
+    const unsubscribe = watchDraftContent(projectRef, subscribeToProject, (next) => {
+      if (activeDraftIdRef.current !== activeDraftId) return;
+      ++saveSequence.current;
+      setSaveStatus("saving");
+      clearTimeout(pendingTimer.current);
+      pendingTimer.current = setTimeout(() => {
+        void saveDraftSnapshot(activeDraftId, next).catch(onError);
       }, 300);
-    };
-    const unsubscribe = subscribeToProject(save);
-    save();
+    });
     return () => {
       unsubscribe();
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(pendingTimer.current);
     };
   }, [
     activeDraftId,
@@ -299,7 +280,7 @@ export function usePlaygroundPersistence(
   const activateDraft = useCallback(
     (id: string, name?: string) => {
       void setActiveDraft(id).catch(onError);
-      updateDraftMetadata(id, name);
+      updateDraftMetadata(id, name, false);
     },
     [onError, setActiveDraft, updateDraftMetadata],
   );
@@ -419,6 +400,7 @@ export function usePlaygroundPersistence(
 
   return {
     editorSettings,
+    acceptRestoredProject,
     saveStatus,
     conflictedDraftIds,
     clearDraftConflict,

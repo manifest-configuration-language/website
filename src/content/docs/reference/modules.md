@@ -26,11 +26,11 @@ export let container =
     allowPrivilegeEscalation: false
 ```
 
-モジュール内で`export`を付けない定義は非公開です。`std:`標準ライブラリは直接呼び出すか、名前空間付きでimportできます。
+モジュール内で`export`を付けない定義は非公開です。標準ライブラリは`import "std:list" as lists`のように明示的に読み込み、`lists.map`のように別名で参照します。`len`、`clone`と、構文の`ref`、`schema`、`replace`にはimportは不要です。
 
 MCLモジュール以外のファイルは`import text`で`String`として読み込めます。ファイル内容はUTF-8として検証し、末尾改行を含む内容をそのまま保持します。1ファイルあたり16 MiB、プロジェクト内のテキストimport全体で64 MiBまでです。text importもMCL importと同じ相対パス、プロジェクトルート制約、シンボリックリンク制約に従い、依存ファイルとして追跡されます。
 
-```mcl
+```mcl fragment
 import text "./_configs/values.yaml" as values
 
 let configMap =

@@ -25,8 +25,6 @@ type Props = {
   resultProps: ResultProps;
   showProblems: boolean;
   draftsLoaded: boolean;
-  outputCollapsed: boolean;
-  onToggleOutput: () => void;
   saveStatus: DraftSaveStatus;
   wasmStatus: RuntimeStatus | "waiting";
   onRetryWasm: () => void;
@@ -48,8 +46,6 @@ export function WorkspaceLayout({
   resultProps,
   showProblems,
   draftsLoaded,
-  outputCollapsed,
-  onToggleOutput,
   saveStatus,
   wasmStatus,
   onRetryWasm,
@@ -77,11 +73,6 @@ export function WorkspaceLayout({
           {t("problemsCount", { count: diagnosticsCount })}
         </Button>
       </nav>
-      <div className="playground-output-collapse-control">
-        <Button aria-controls="output" aria-expanded={!outputCollapsed} onPress={onToggleOutput}>
-          {outputCollapsed ? t("showOutput") : t("hideOutput")}
-        </Button>
-      </div>
       <Group {...groupProps} data-mobile-view={mobileView}>
         <Panel id="editor" className="playground-editor-panel" defaultSize="60" minSize="25">
           <WorkspaceEditorPane {...editorPaneProps} />

@@ -17,7 +17,7 @@ emit container
 
 ConfigMapの値やテンプレートなど、複数行のテキストは`import text`でStringとして読み込めます。テキストファイルは通常のMCL importと同じプロジェクトルート内に置きます。
 
-```mcl
+```mcl fragment
 import text "./_configs/settings.yaml" as settings
 
 let configMap =

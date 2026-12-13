@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { Readable } from "node:stream";
 import { describe, it } from "node:test";
-import { decodeShareObject, readStoredObject } from "./storage.js";
+import { createShareCollector, decodeShareObject, readStoredObject } from "./storage.js";
 import { validateSnapshot } from "./snapshot.js";
 
 function storedShare(project) {
@@ -93,4 +93,41 @@ describe("readStoredObject", () => {
     assert.equal(read, false);
     assert.equal(stream.destroyed, true);
   });
+});
+
+it("rotates past failed shares and frees storage only once per successful removal", async () => {
+  // Equal timestamps exercise the stable id cursor, including the failed first page.
+  const now = 1000;
+  const rows = new Map(
+    ["a", "b", "c", "d", "e"].map((id) => [id, { id, expiresAt: now - 1, bytes: 10 }]),
+  );
+  rows.set("f", { id: "f", expiresAt: now + 1, bytes: 20 });
+  rows.set("g", { id: "g", pending: true, createdAt: now, bytes: 30 });
+  const reserved = () => [...rows.values()].reduce((total, row) => total + row.bytes, 0);
+  let offline = true;
+  const collect = createShareCollector(
+    (cursor, count) =>
+      [...rows.values()]
+        .filter(
+          (row) =>
+            row.id > cursor && (row.pending ? row.createdAt <= now - 900 : row.expiresAt <= now),
+        )
+        .slice(0, count),
+    async ({ id }) => {
+      if (offline && id <= "b") throw new Error("unavailable");
+      assert.ok(rows.delete(id));
+    },
+  );
+  const first = collect(2);
+  assert.equal(first, collect(2));
+  assert.deepEqual(await first, { selected: 2, deleted: 0, failed: 2 });
+  assert.equal(reserved(), 100);
+  assert.equal((await collect(2)).deleted, 2);
+  assert.equal((await collect(2)).deleted, 1);
+  assert.deepEqual([...rows.keys()], ["a", "b", "f", "g"]);
+  assert.equal(reserved(), 70);
+  offline = false;
+  assert.equal((await collect(2)).deleted, 2);
+  assert.deepEqual([...rows.keys()], ["f", "g"]);
+  assert.equal(reserved(), 50);
 });

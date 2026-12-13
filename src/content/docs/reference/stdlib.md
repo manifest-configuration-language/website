@@ -6,7 +6,7 @@ sidebar:
 
 # 標準ライブラリ
 
-標準関数は名前を直接呼び出すか、`std:`モジュールをimportして使います。関数名・モジュール名・引数名の一覧は[生成された標準関数一覧](/reference/stdlib-functions/)、型検査と演算子・関数の詳細仕様は[標準関数](/reference/functions/)を参照してください。
+標準ライブラリは`std:`モジュールを明示的にimportして、別名と関数名で使います。関数名・モジュール名・引数名の一覧は[生成された標準関数一覧](/reference/stdlib-functions/)、型検査と演算子・関数の詳細仕様は[標準関数](/reference/functions/)を参照してください。
 
 ```mcl verify snapshot=reference-stdlib-1 expect=0.distinctPorts.1=9090,0.key=mode
 import "std:list" as lists
@@ -31,13 +31,13 @@ let output =
 emit output
 ```
 
-## `std:core`
+## importが不要な操作
 
-`len`、`replace`、`clone`を提供します。`replace`は`with:`の既存フィールドを異なる型の値で置き換える場合にのみ使用でき、新しいフィールドには使えません。`clone`はNodeを含む値を複製し、新しいNode同一性を割り当てます。
+`len`と`clone`は直接使えます。`ref`、`schema`、`replace`は言語構文です。`replace`は`with:`の既存フィールドを異なる型の値で置き換える場合にのみ使用でき、新しいフィールドには使えません。`clone`はNodeを含む値を複製し、新しいNode同一性を割り当てます。
 
 ## `std:list`
 
-List操作用の`contains`、`concat`、`union`、`flatten`、`replaceAt`、`mergeByKey`、`map`、`filter`、`exactlyOne`、`fold`を提供します。`contains`は第1引数がStringの場合は部分文字列検索になります。`mergeByKey`は指定キーでMapを再帰合成します。
+List操作用の`concat`、`union`、`flatten`、`replaceAt`、`mergeByKey`、`map`、`filter`、`exactlyOne`、`fold`を提供します。Listの要素やMapのキーの有無は`item in collection`で調べます。[mergeByKey](/reference/functions/)は指定キーが既存の項目と一致する場合にのみMapを再帰合成します。
 
 ```mcl verify snapshot=reference-stdlib-2 expect=0.total=17170,0.securePorts.1=9090
 import "std:list" as lists
@@ -56,6 +56,10 @@ let output =
 emit output
 ```
 
+## `std:string`
+
+`import "std:string" as string`の後に`string.contains(text, part)`で部分文字列を検索できます。
+
 ## `std:map`
 
 `keyOf`はMapに指定したStringキーが存在することを確認してそのキー名を返します。
@@ -70,9 +74,11 @@ Runtime parameterは標準関数ではなく、エントリーモジュールの
 
 ## `std:lifecycle`
 
-`attach`はManifest MapにLifecycle metadata（`events`、`priority`、`wait`、`cleanup`）を付与します。`events`が受け付ける値は`bootstrap`、`before.create`、`after.create`、`before.update`、`after.update`、`before.delete`、`after.delete`、`before.rollback`、`after.rollback`、`verify`です。`cleanup`は`before-next-run`、`on-success`、`on-failure`を受け付けます。`mcl render`はHookを実行せず、`lifecycle.json`へ待機要件とcleanup設定を記録します。
+`lifecycle.attach(resource, options)`は、必須の`lifecycle.AttachOptions`を使ってManifest MapにLifecycle metadata（`events`、`priority`、`wait`、`cleanup`）を付与します。`events`が受け付ける値は`bootstrap`、`before.create`、`after.create`、`before.update`、`after.update`、`before.delete`、`after.delete`、`before.rollback`、`after.rollback`、`verify`です。`cleanup`は`before-next-run`、`on-success`、`on-failure`を受け付けます。`mcl render`はHookを実行せず、`lifecycle.json`へ待機要件とcleanup設定を記録します。
 
 ## Adapter
+
+`manifest.merge(base, patch)`はKubernetesのSchemaに従ってリソースを合成します。通常の`with:`とは[Listの扱い](/reference/expressions/)が異なります。
 
 Adapter関数（`std:manifest.load`、`std:kustomize.build`、`std:helm.render`）は外部ファイルやChartを読み込み、Manifest Bundleを返します。パス制限、ロック、入力形式、オプションなどの詳細は[関数リファレンス](/reference/functions/)を参照してください。
 

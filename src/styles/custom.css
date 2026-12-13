@@ -219,24 +219,10 @@
   color: var(--sl-color-text);
 }
 
-.playground-more {
-  position: relative;
-}
-
-.playground-more summary {
-  padding: 0.35rem 0.65rem;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.3rem;
-  cursor: pointer;
-}
-
 .playground-more-menu {
-  position: absolute;
-  z-index: 5;
-  inset-inline-end: 0;
   display: grid;
   gap: 0.65rem;
-  min-width: 15rem;
+  min-width: 0;
   padding: 0.75rem;
   border: 1px solid var(--sl-color-gray-5);
   border-radius: 0.4rem;
@@ -288,27 +274,6 @@
 
 .playground-mobile-views {
   display: none;
-}
-
-.playground-output-collapse-control {
-  display: none;
-  justify-content: flex-end;
-}
-
-.playground-output-collapse-control button {
-  min-height: 2.25rem;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.3rem;
-  background: var(--sl-color-bg);
-  color: var(--sl-color-text);
-  font: inherit;
-}
-
-@container playground-app (min-width: 700px) {
-  .playground-output-collapse-control {
-    display: flex;
-  }
 }
 
 .playground-panels > [data-panel] {
@@ -633,7 +598,7 @@
   font-size: 0.85rem;
 }
 
-.playground-file-action input {
+.playground-file-action input:not([type="checkbox"]) {
   width: 100%;
   padding: 0.6rem;
   border: 1px solid var(--sl-color-gray-5);
